@@ -1,0 +1,1295 @@
+'use strict';
+// ============================================================
+//  MODE HISTOIRE : une instance privée par joueur.
+//  Réutilise tout le moteur de combat de World (dégâts, éléments, compétences, esquive, IA des monstres,
+//  attaques annoncées) et ajoute le combat d'action :
+//    - combos d'armes de mêlée (coups légers enchaînés + coup puissant), assistance de visée sur la cible verrouillée
+//    - esquive parfaite (ralenti des ennemis + contre-attaque renforcée + jauge d'ultime)
+//    - attaque ultime
+//    - vagues d'ennemis variés, élites, boss à plusieurs phases
+//  Progression séparée : niveau / XP / étape d'histoire (le niveau normal n'est jamais modifié).
+// ============================================================
+const R = require('./rules');
+const { World } = require('./world');
+const City = require('./storycity');
+const ST = require('./storytree');
+
+const hyp = (x, y) => Math.sqrt(x * x + y * y);
+const TAU = Math.PI * 2;
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
+const rnd = (a, b) => a + Math.random() * (b - a);
+// Forge : 3 améliorations de l'arme de TA classe (plus de dégâts à chaque niveau)
+const WEAPON_TIERS = {
+  dagger: ["Croc d'Acier", 'Croc Écarlate', "Croc de l'Éclipse"],
+  staff: ["Bâton d'Azur", 'Bâton des Astres', 'Bâton du Grand Vide'],
+  axe: ['Hache de Fer Noir', 'Hache du Tonnerre', 'Hache du Titan'],
+  bow: ['Arc de Frêne', 'Arc Lunaire', 'Arc du Dragon'],
+  sword: ["Épée d'Acier", 'Épée Écarlate', "Épée de l'Éclipse"],
+};
+const TIER_PRICE = [200, 450, 800];
+// Pouvoirs passifs débloqués par les améliorations de l'arme (cumulatifs)
+const TIER_PASSIVE = {
+  dagger: [
+    { n: 'Vol de vie', d: '6 % des dégâts infligés te soignent' },
+    { n: 'Lame vive', d: '+15 % de chances de critique, critiques +25 % plus forts' },
+    { n: 'Exécution', d: '+40 % de dégâts sur les ennemis sous 30 % de vie' },
+  ],
+  staff: [
+    { n: "Siphon d'âme", d: '5 % des dégâts infligés te soignent' },
+    { n: 'Puissance arcanique', d: '+15 % de dégâts' },
+    { n: 'Cataclysme', d: '+10 % de critique, critiques +60 % plus forts' },
+  ],
+  axe: [
+    { n: 'Peau de pierre', d: '-8 % de dégâts subis' },
+    { n: 'Sang du guerrier', d: '5 % des dégâts infligés te soignent' },
+    { n: 'Rage de guerre', d: '+30 % de dégâts quand tes PV sont sous 50 %' },
+  ],
+  bow: [
+    { n: 'Œil de lynx', d: '+12 % de chances de coup critique' },
+    { n: 'Flèche perçante', d: '+20 % de dégâts' },
+    { n: 'Tir mortel', d: 'Critiques +40 % plus forts, +50 % de dégâts sous 30 % de vie ennemie' },
+  ],
+  sword: [
+    { n: 'Vol de vie', d: '4 % des dégâts infligés te soignent' },
+    { n: 'Lame acérée', d: '+10 % de critique, critiques +30 % plus forts' },
+    { n: 'Exécution', d: '+30 % de dégâts sur les ennemis sous 30 % de vie' },
+  ],
+};
+const passivesOf = (w) => TIER_PASSIVE[w] || TIER_PASSIVE.sword;
+const MARKET_MAX = 9;
+const MARKET = [
+  { id: 'potion', col: 'potions', n: 'Trousse de secours', pr: 40, d: 'Soigne 40 % de tes PV' },
+  { id: 'adren', col: 'adren', n: "Injection d'adrénaline", pr: 70, d: '+35 % de dégâts pendant 12 s' },
+  { id: 'plate', col: 'plates', n: 'Plaque de blindage', pr: 60, d: 'Bouclier de 30 % de tes PV pendant 15 s' },
+  { id: 'ration', col: 'rations', n: 'Ration de combat', pr: 40, d: 'Régénère 3 % de tes PV par seconde pendant 10 s' },
+  { id: 'wolf', mount: 'wolf', n: 'Monture : loup des neiges', pr: 900, d: '+60 % de vitesse (touche N pour monter)' },
+  { id: 'golem', mount: 'golem', n: 'Monture : golem de pierre', pr: 2200, d: '+35 % de vitesse, -25 % de dégâts subis' },
+];
+const TIER_MULT = [1, 1.2, 1.45, 1.75];
+// Montures : vitesse. Le kitsune se gagne par quête ; le loup et le golem s'achètent chez Yuki.
+const MOUNTS = { kitsune: { n: 'Kitsune', sp: 1.85 }, wolf: { n: 'Loup des neiges', sp: 1.6, pr: 900 }, golem: { n: 'Golem de pierre', sp: 1.35, pr: 2200, dr: 0.25 } };
+// Coffres secrets (ruelles et recoins) : on les ouvre en passant dessus.
+const CHESTS = [[-5380, 13520], [5360, 12680], [-60, 10790], [-160, 13320], [-2830, 12230], [4260, 170], [100, 16060], [3870, 15120], [-180, 8460], [2670, 13110], [-4550, -1420], [-3320, 14870]].map(([x, y], i) => ({ id: 'c' + i, x, y }));
+// Sanctuaires (lanternes) : on les active en passant, puis on voyage de l'un à l'autre depuis la carte.
+const SHRINES = [
+  { id: 'sh0', n: 'Sanctuaire de Haruka', x: 0, y: 900 },
+  { id: 'sh1', n: 'Marché aux lanternes', x: 2050, y: -300 },
+  { id: 'sh2', n: 'Ruelles de la pluie', x: -2150, y: 300 },
+  { id: 'sh3', n: 'Porte de l\'Ombre', x: 0, y: -1700 },
+  { id: 'sh4', n: 'Tour de Kaito', x: 4500, y: -800 },
+  { id: 'sh5', n: 'Shirogane', x: 1350, y: 12900 },
+  { id: 'sh6', n: 'Shirogane sud', x: -3000, y: 13500 },
+  { id: 'sh7', n: 'Quartier lointain', x: 1000, y: 14500 },
+];
+const NIGHT_PERIOD = 600;   // secondes : un jour complet (nuit = les 40 % de la fin)
+const isNight = () => ((Date.now() / 1000 / NIGHT_PERIOD) % 1) >= 0.6;
+const SD_CD = 4, SD_DIST = 440;   // bond de l'assassin : recharge (s) et distance (unités, 1 unité = 2 cm)
+
+const PK_SLOW = Number(process.env.EA_PK_SLOW) > 0 ? Number(process.env.EA_PK_SLOW) : 1;   // test : ralentit les sauts pour les photographier
+const PK = { GRAV: 900, JUMP: 380, STEP: 30, REACH: 340, GRAB: 130, HIGH: 100 };   // gravité, vitesse de saut (unités/s), marche franchissable, hauteur d'escalade max, portée de prise
+
+class StoryWorld extends World {
+  constructor(owner, o = {}) {
+    super('pve');
+    this.multi = !!o.multi;      // salle à plusieurs : le chef de groupe (owner) mène l'histoire, les autres l'accompagnent
+    this.code = o.code || '';
+    this.mode = 'story';
+    this.R = City.CITY_R;
+    this.hasTerrain = false;
+    this.obs = City.buildObstacles();   // immeubles de la ville (bloquent déplacements et tirs)
+    this.owner = owner;
+    this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };   // mission en cours
+    this.side = null;   // quête annexe en cours
+    this.done = false;
+    this.slowT = 0;           // ralenti des ennemis (esquive parfaite)
+    this.monsterTimeScale = 1;
+  }
+
+  inSafe() { return false; }
+
+  // ---------------------------------------------------------------
+  //  Parkour : saut, escalade des maisons, déplacement sur les toits
+  //  Les toits sont envoyés par le client (une boîte par maison : x, y, angle, demi-largeur, demi-profondeur, hauteur).
+  //  Unités : 100 = 2 m. Saut ~1,6 m, escalade jusqu'à ~6,5 m.
+  // ---------------------------------------------------------------
+  addRoofs(list, first) {
+    if (first || !this.roofs) this.roofs = [];
+    if (!Array.isArray(list)) return;
+    let n = 0;
+    for (const e of list) {
+      if (n >= 60 || this.roofs.length >= 1200 || !Array.isArray(e)) break;
+      const [x, y, yaw, hx, hy, top, eave, run] = e.map(Number);
+      if (![x, y, yaw, hx, hy, top].every(Number.isFinite)) continue;
+      if (hx < 30 || hx > 600 || hy < 30 || hy > 600 || top < 60 || top > 600 || Math.hypot(x, y) > City.CITY_R + 3000) continue;
+      // toit en pente douce : hauteur « eave » au bord, « top » au faîte, la pente monte sur « run » unités
+      const ev = Number.isFinite(eave) && eave >= 30 && eave < top ? eave : top;
+      const rn = Number.isFinite(run) && run >= 20 ? Math.min(run, 600) : 1;
+      this.roofs.push({ x, y, c: Math.cos(yaw), s: Math.sin(yaw), hx, hy, top, e: ev, run: rn });
+      n++;
+    }
+  }
+
+  /** Hauteur de la surface du toit r au point (x, y), ou -1 si le point est hors du toit. */
+  roofH(r, x, y) {
+    const dx = x - r.x, dy = y - r.y;
+    const lx = Math.abs(dx * r.c - dy * r.s), ly = Math.abs(dx * r.s + dy * r.c);
+    if (lx > r.hx || ly > r.hy) return -1;
+    if (r.e >= r.top) return r.top;
+    return r.e + (r.top - r.e) * Math.min(1, Math.min(r.hx - lx, r.hy - ly) / r.run);
+  }
+
+  /** Hauteur du toit le plus haut qui contient (x, y) et dont la surface est sous hmax (sinon 0). */
+  supportAt(x, y, hmax) {
+    let best = 0;
+    for (const r of this.roofs || []) {
+      const h = this.roofH(r, x, y);
+      if (h > best && h <= hmax) best = h;
+    }
+    return best;
+  }
+
+  /** Hauteur de surface du toit le plus haut qui contient (x, y), tous toits confondus (-1 s'il n'y en a pas). */
+  roofTopAt(x, y) {
+    let best = -1;
+    for (const r of this.roofs || []) {
+      const h = this.roofH(r, x, y);
+      if (h > best) best = h;
+    }
+    return best;
+  }
+
+  // Une maison est un volume plein : on ne la traverse pas sous son toit. Sur un toit, les murs de la rue ne comptent plus.
+  hitsObstacle(p, x, y) {
+    const h = p.h || 0, pr = p.r || 18;
+    const top = this.roofTopAt(x, y);
+    if (top >= 0 && top > h + PK.STEP) {
+      const cur = this.roofTopAt(p.x, p.y);
+      if (!(cur >= 0 && cur > h + PK.STEP)) return true;
+    }
+    // debout sur un toit : on ne marche pas dans le vide au-dessus d'un jardin fermé (seule la rue est praticable)
+    if (h > 5 && !p.air && !p.climb && top < 0 && !City.walkAt(x, y)) {
+      const dx = x - p.x, dy = y - p.y, l = Math.hypot(dx, dy) || 1;
+      if (!City.walkAt(x + dx / l * 60, y + dy / l * 60)) return true;
+    }
+    const high = h >= PK.HIGH || (top >= 0 && h >= top - PK.STEP);   // assez haut pour passer au-dessus des murs de la rue
+    for (const o of this.obs) {
+      if (high && o.k === 'bld') continue;
+      const rr = o.r + pr, dx = x - o.x;
+      if (dx > rr || dx < -rr) continue;   // rejet rapide (la ville compte plusieurs milliers d'obstacles)
+      const R2 = rr * rr;
+      const dy = y - o.y, d2 = dx * dx + dy * dy;
+      if (d2 < R2) { const ox = p.x - o.x, oy = p.y - o.y; if (d2 < ox * ox + oy * oy) return true; }
+    }
+    return false;
+  }
+
+  walk(p, nx, ny) {
+    if (p.climb) return;   // pendant l'escalade, la position est pilotée par vertical()
+    super.walk(p, nx, ny);
+  }
+
+  canAct(p) { return super.canAct(p) && !p.climb; }
+
+  /** Cherche un bord de toit à portée devant le joueur et lance l'escalade. */
+  tryClimb(p) {
+    const dirx = p.input.mx, diry = p.input.my;
+    const moving = Math.hypot(dirx, diry) > 0.2;
+    if (!moving && !p.air) return false;   // sans direction, au sol : c'est un simple saut
+    const h0 = p.h || 0;
+    let best = null, bd = 1e9;
+    for (const r of this.roofs || []) {
+      const rise = r.e - h0;   // on s'agrippe au bord (l'avant-toit)
+      if (rise < 15 || rise > PK.REACH) continue;
+      const dx = p.x - r.x, dy = p.y - r.y;
+      const lx = dx * r.c - dy * r.s, ly = dx * r.s + dy * r.c;
+      const cx = Math.max(-r.hx, Math.min(r.hx, lx)), cy = Math.max(-r.hy, Math.min(r.hy, ly));
+      const d = Math.hypot(lx - cx, ly - cy);
+      if (d > PK.GRAB || d >= bd) continue;
+      if (moving && d > 4) {   // on doit se diriger vers le mur
+        const wx = (cx - lx) * r.c + (cy - ly) * r.s, wy = -(cx - lx) * r.s + (cy - ly) * r.c;   // vecteur vers le toit en coordonnées du monde
+        if ((wx * dirx + wy * diry) / (Math.hypot(wx, wy) * Math.hypot(dirx, diry)) < 0.25) continue;
+      }
+      // point d'arrivée : un peu à l'intérieur du toit
+      const m = Math.min(70, r.hx * 0.6, r.hy * 0.6);
+      const ix = Math.max(-r.hx + m, Math.min(r.hx - m, cx)), iy = Math.max(-r.hy + m, Math.min(r.hy - m, cy));
+      const tx = r.x + ix * r.c + iy * r.s, ty = r.y - ix * r.s + iy * r.c;
+      // point de prise : juste devant le bord du toit, là où le héros s'agrippe
+      let nx = lx - cx, ny = ly - cy; const nl = Math.hypot(nx, ny);
+      if (nl > 1) { nx /= nl; ny /= nl; } else { nx = cx - ix; ny = cy - iy; const q = Math.hypot(nx, ny) || 1; nx /= q; ny /= q; }
+      const off = 22, gl = nl > off ? 1 : 0;   // déjà tout près du mur : on ne bouge pas
+      const gx2 = cx + nx * off, gy2 = cy + ny * off;
+      const gx = gl ? r.x + gx2 * r.c + gy2 * r.s : p.x, gy = gl ? r.y - gx2 * r.s + gy2 * r.c : p.y;
+      best = { r, tx, ty, gx, gy }; bd = d;
+    }
+    if (!best) return false;
+    const top = this.roofH(best.r, best.tx, best.ty);
+    if (top < 0) return false;
+    const gd = Math.hypot(best.gx - p.x, best.gy - p.y);
+    const t1 = gd > 1 ? Math.max(0.08, Math.min(0.3, gd / 450)) : 0;   // 1) on s'approche du mur
+    const t2 = 0.3 + Math.max(0, best.r.e - h0) / 450;                   // 2) on monte le long du mur
+    const t3 = 0.32;                                                      // 3) on se hisse sur le toit
+    p.climb = { x0: p.x, y0: p.y, h0, gx: best.gx, gy: best.gy, tx: best.tx, ty: best.ty, e: best.r.e, r: best.r, top, t: 0, t1, t2, t3, dur: t1 + t2 + t3,
+      ang: Math.atan2(best.ty - best.gy, best.tx - best.gx) };
+    p.air = false; p.vz = 0;
+    return true;
+  }
+
+  /** Dernier point praticable proche (si on retombe dans un jardin ou derrière une maison). */
+  unstick(p) {
+    if (City.walkAt(p.x, p.y) || this.roofTopAt(p.x, p.y) >= 0) return;
+    for (let r = 50; r <= 1500; r += 50) {
+      for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+        if (City.walkAt(x, y)) { p.x = x; p.y = y; return; }
+      }
+    }
+  }
+
+  vertical(p, dt) {
+    dt *= PK_SLOW;
+    if (!p.alive) { p.h = 0; p.vz = 0; p.air = false; p.climb = null; p.jm = 0; return; }
+    const jmp = !!p.input.jmp, edge = (jmp && !p.jmpPrev) || p.jmpLatch === true;
+    p.jmpPrev = jmp; p.jmpLatch = false;
+    if (p.h === undefined) p.h = 0;
+    if (p.climb) {   // montée le long du mur puis rétablissement sur le toit
+      const c = p.climb;
+      c.t += dt;
+      const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      if (c.t < c.t1) {   // approche
+        const e = sm(c.t / c.t1); p.x = c.x0 + (c.gx - c.x0) * e; p.y = c.y0 + (c.gy - c.y0) * e;
+      } else if (c.t < c.t1 + c.t2) {   // montée verticale le long du mur
+        p.x = c.gx; p.y = c.gy;
+        p.h = c.h0 + (c.e - c.h0) * sm((c.t - c.t1) / c.t2);
+      } else {   // on se hisse : on glisse sur la surface du toit
+        const e = sm((c.t - c.t1 - c.t2) / c.t3);
+        p.x = c.gx + (c.tx - c.gx) * e; p.y = c.gy + (c.ty - c.gy) * e;
+        p.h = Math.max(c.e, this.roofH(c.r, p.x, p.y));
+      }
+      if (c.t >= c.dur) { p.x = c.tx; p.y = c.ty; p.h = c.top; p.climb = null; p.jm = 0; p.vz = 0; return; }
+      p.vz = 0; p.jm = 2;
+      return;
+    }
+    if ((jmp || edge) && (edge || p.air) && this.tryClimb(p)) { p.jm = 2; return; }
+    const sup = this.supportAt(p.x, p.y, p.h + PK.STEP);
+    if (p.air) {
+      p.vz -= PK.GRAV * dt;
+      const nh = p.h + p.vz * dt;
+      if (p.vz <= 0 && nh <= sup) { p.h = sup; p.vz = 0; p.air = false; if (sup === 0) this.unstick(p); }
+      else p.h = nh;
+    } else if (p.h > sup + PK.STEP) {   // on a marché dans le vide : on tombe (une marche de moins de 30 : on la descend simplement)
+      p.air = true; p.vz = 0;
+    } else {
+      p.h = sup;
+      if (edge && !p.air && p.stunT <= 0) { p.air = true; p.vz = PK.JUMP; }
+    }
+    p.jm = p.air ? 1 : 0;
+  }
+
+  // ---------------------------------------------------------------
+  //  Joueur
+  // ---------------------------------------------------------------
+  addPlayer(p) {
+    p.inStory = true;
+    p.recompute();
+    p.ult = 0; p.pdT = 0; p.pdUsed = false; p.mStep = -1; p.mLast = -9; p.mCd = 0; p.mBuf = null; p.ultT = 0; p.sdT = 0; p.sdCd = 0;
+    super.addPlayer(p);
+    if (this.multi && this.owner && p !== this.owner) {   // invité : il arrive près du chef de groupe, la mission en cours est celle du chef
+      p.hp = p.maxHp;
+      const o = this.owner;
+      p.x = o.x + rnd(-120, 120); p.y = o.y + rnd(-120, 120);
+      this.sendStoryAll(true);
+      return;
+    }
+    this.resumeFromSave(p);
+  }
+
+  /** Reprise de la partie : on revient là où on s'était arrêté, avec la mission en cours. */
+  resumeFromSave(p) {
+    p.hp = p.maxHp;
+    const S = p.story;
+    if (S.cls && S.pos && Math.hypot(S.pos.x, S.pos.y) < this.R - 300) { p.x = S.pos.x; p.y = S.pos.y; }
+    if (process.env.EA_START) { const q = process.env.EA_START.split(',').map(Number); if (q.length === 2 && q.every(Number.isFinite)) { p.x = q[0]; p.y = q[1]; } }   // test : départ ailleurs
+    const sq0 = S.qs && S.qs.sq ? City.SIDE_QUESTS.find((q) => q.id === S.qs.sq) : null;
+    if (sq0 && S.qs.state === 'active' && !(S.sqd || []).includes(sq0.id)) {
+      this.side = sq0;
+      this.q = { state: 'active', gi: Math.min(S.qs.gi | 0, sq0.groups.length - 1), spawned: false, ids: new Set(), total: 0 };
+    } else if (S.qs && S.qs.state === 'active' && !S.qs.sq && S.qs.mi === (S.mi | 0) && this.mission()) {
+      this.q = { state: 'active', gi: Math.min(S.qs.gi | 0, this.mission().groups.length - 1), spawned: false, ids: new Set(), total: 0 };
+    }
+    this.sendStory(p, true);
+  }
+
+  removePlayer(p) {
+    p.inStory = false;
+    p.recompute();   // de retour dans les arènes : statistiques normales
+    super.removePlayer(p);
+    if (this.multi && this.owner === p && this.players.size) {   // le chef part : le suivant prend la tête, la mission en cours est annulée
+      this.owner = this.players.values().next().value;
+      for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
+      this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
+      this.side = null; this.boss = null;
+      for (const q of this.players.values()) q.send({ t: 'note', m: `${p.name} a quitté la salle. ${this.owner.name} devient chef du groupe (la mission en cours est annulée).` });
+      this.sendStoryAll(true);
+    } else if (this.multi && this.players.size) this.sendStoryAll();
+  }
+
+  /** Classes déjà prises par les autres joueurs de la salle (à plusieurs, chaque classe n'existe qu'une fois). */
+  takenClasses(except) {
+    const t = [];
+    if (this.multi) for (const q of this.players.values()) if (q !== except && q.story.cls) t.push(q.story.cls);
+    return t;
+  }
+
+  respawn(p, first) {
+    p.x = 0; p.y = Math.round(1300 * City.K);
+    if (process.env.EA_START) { const q = process.env.EA_START.split(',').map(Number); if (q.length === 2 && q.every(Number.isFinite)) { p.x = q[0]; p.y = q[1]; } }   // test : départ ailleurs
+    p.h = 0; p.vz = 0; p.air = false; p.climb = null; p.jm = 0;
+    p.alive = true;
+    p.hp = p.maxHp;
+    p.energy = p.maxEnergy;
+    p.invuln = first ? 2 : 2.5;
+    p.dashT = 0; p.slowT = 0; p.rageT = 0;
+    this.resetSkillState(p);
+    p.input.atk = false;
+    p.mStep = -1; p.mCd = 0; p.mBuf = null;
+    if (!first) p.send({ t: 'respawn' });
+  }
+
+  setInput(p, m) {
+    const wasJmp = !!(p.input && p.input.jmp);
+    super.setInput(p, m);
+    if (p.input.jmp && !wasJmp) p.jmpLatch = true;   // un appui très court n'est jamais perdu entre deux images du serveur
+    p.input.atk = false;   // en mode histoire on attaque avec les combos (message « mel »), pas en tir automatique
+  }
+
+  /** Mort en mode histoire : aucune perte ; on recommence la vague en cours. */
+  killPlayer(p, src) {
+    if (!p.alive) return;
+    p.alive = false;
+    p.hp = 0;
+    p.respawnT = 4;
+    this.resetSkillState(p);
+    p.input.atk = false;
+    this.emit({ e: 'die', x: p.x, y: p.y, t: -1, r: p.r, boss: 0 });
+    p.send({ t: 'dead', by: src && src.d ? src.d.name : '', wait: p.respawnT });
+    p.send({ t: 'note', m: "Tu es tombé... retour sur la place. (Aucune perte en mode histoire.)" });
+    // la mission en cours recommence : on retire ses ennemis, ils reviendront à ton retour sur place
+    for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
+    this.boss = null;
+    this.projectiles.length = 0;
+    this.q.gi = 0; this.q.spawned = false; this.q.ids = new Set();
+    this.sendStory(p);
+  }
+
+  /** Récompense d'un ennemi : XP d'histoire seulement. */
+  awardMonster(p, m) {
+    if (m.minion) return;
+    const rw = R.monsterRewards(m.level, m.d, false);
+    const xp = Math.max(1, Math.floor(rw.xp * 1.3));
+    const lv = p.gainStoryXp(xp);
+    const gold = Math.max(2, Math.round((2 + m.level * 1.6) * (m.d.tier === 'boss' ? 6 : (m.d.tier === 'elite' ? 2 : 1))));
+    p.story.gold = (p.story.gold | 0) + gold;
+    p.send({ t: 'loot', xp, gold, mat: 0, stones: 0, crystals: 0, relics: 0, items: [], sold: 0, from: m.d.name, story: 1 });
+    if (lv) { this.emit({ e: 'lvl', x: p.x, y: p.y, id: p.id }); p.send({ t: 'note', m: `Niveau d'histoire ${p.story.lvl} !` }); }
+    this.sendStory(p);
+  }
+
+  /** Mission courante (ou null si le chapitre est terminé). */
+  /** Décors posés dans les rues (lanternes, étals, arbres, piliers...) : envoyés par le client, gardés seulement s'ils sont sur une case praticable. */
+  addProps(list, first) {
+    if (!Array.isArray(list)) return;
+    if (first) this.obs = this.obs.filter((o) => o.k !== 'prop');
+    let n = 0;
+    if (this.obs.length > 20000) return;
+    for (const e of list) {
+      if (n >= 150 || !Array.isArray(e)) break;
+      const x = Number(e[0]), y = Number(e[1]), r = Number(e[2]);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(r) || r < 10 || r > 600) continue;
+      if (!City.walkAt(x, y)) continue;
+      this.obs.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), h: 400, k: 'prop' });
+      n++;
+    }
+    if (process.env.EA_DEBUG) console.log('PROPS kept', n, 'of', list.length);
+  }
+
+  mission() { return City.MISSIONS[this.owner.story.mi | 0] || null; }
+
+  /** Mission en cours de traitement : la quête annexe active, sinon la mission principale. */
+  cur() { return this.side || this.mission(); }
+
+  /** Quête annexe proposée par ce personnage (pas encore faite, mission principale assez avancée). */
+  availSide(id) {
+    const S = this.owner.story;
+    return City.SIDE_QUESTS.find((q) => (q.giver === id || id === 'hayato') && ((S.stage - 1) * 3 + (S.mi | 0)) >= q.req && !(S.sqd || []).includes(q.id)) || null;
+  }
+
+  npc(id) { return City.NPCS.find((n) => n.id === id); }
+
+  sendStory(p, full) {
+    const S = p.story;
+    const M = this.cur();
+    let qt = '', qo = '', qx = 0, qy = 0, qr = 0, qn = '';
+    const sqn = City.SIDE_QUESTS.filter((q) => ((S.stage - 1) * 3 + (S.mi | 0)) >= q.req && !(S.sqd || []).includes(q.id)).map((q) => q.giver);
+    // journal des quêtes annexes : état, donneur, lieu et récompenses
+    if (sqn.length) sqn.push('hayato');
+    const sq = City.SIDE_QUESTS.map((q) => {
+      const g = this.npc(q.giver) || {};
+      const done = (S.sqd || []).includes(q.id);
+      const act = !!(this.side && this.side.id === q.id);
+      const st = done ? 'done' : act ? 'active' : (((S.stage - 1) * 3 + (S.mi | 0)) >= q.req ? 'avail' : 'locked');
+      return { id: q.id, t: q.title, g: g.name || '', r: g.role || '', x: g.x | 0, y: g.y | 0, s: st, req: q.req, xp: Math.floor(q.xp * 1.0 * (1 + (S.stage - 1) * 0.5)), tp: q.tp | 0, o: q.obj || '' };
+    });
+    if (M) {
+      qt = (this.side ? 'Annexe : ' : '') + (S.stage >= 2 && M.id === 'm3' ? M.title.replace(/Kurogane/g, 'Raiden') : M.title);
+      if (this.q.state === 'active') {
+        qo = `${S.stage >= 2 && M.id === 'm3' ? M.obj.replace(/Kurogane/g, 'Raiden') : M.obj}  (${this.monsters.size > 0 ? this.monsters.size + ' ennemis' : 'rejoins la zone'})`;
+        qx = M.where.x; qy = M.where.y; qr = M.where.r;
+      } else {
+        const g = this.npc(M.giver);
+        qo = `Parler à ${g.name}`;
+        qx = g.x; qy = g.y; qr = 160; qn = g.id;
+      }
+    } else {
+      qt = 'Chapitre 1 terminé';
+      qo = 'Parle à Haruka pour une nouvelle mission';
+      const g = this.npc('lina'); qx = g.x; qy = g.y; qr = 160; qn = 'lina';
+    }
+    p.send({
+      t: 'story', night: isNight() ? 1 : 0, mk: this.curMount(p), mo: this.ownedMounts(p).length,
+      ch: CHESTS.filter((c) => !(S.chests || []).includes(c.id) && hyp(p.x - c.x, p.y - c.y) < 1500).map((c) => [c.x, c.y]), chn: (S.chests || []).length, cht: CHESTS.length,
+      fts: SHRINES.map((s, i) => ({ i, n: s.n, x: s.x, y: s.y, u: (S.fts || []).includes(s.id) ? 1 : 0 })),
+      diff: S.diff == null ? 1 : S.diff | 0, mount: S.mount | 0, gold: S.gold | 0, lvl: S.lvl, xp: Math.floor(S.xp), xpn: R.storyXpToNext(S.lvl), stage: S.stage, wpn: S.wpn, cls: S.cls,
+      mi: S.mi | 0, qt, qo, qx, qy, qr, qn, sq, sqn: (this.side || this.q.state !== 'idle') ? [] : sqn, left: this.monsters.size,
+      tr: S.tree || {}, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp), tpm: ST.pointsTotal(S.lvl, S.bonusTp), tree: full ? ST.clientInfo() : undefined,
+      npcs: full ? City.NPCS.map((n) => ({ id: n.id, name: n.name, role: n.role, x: n.x, y: n.y, skin: n.skin, a: n.a })) : undefined,
+      classes: full ? Object.entries(R.STORY_CLASSES).map(([k, c]) => ({ k, n: c.name, d: c.desc, w: c.weapon, c: c.color })) : undefined,
+      weapons: full ? R.STORY_WEAPON_IDS.map((k) => ({ k, n: R.STORY_WEAPONS[k].name, m: R.STORY_WEAPONS[k].model, l: R.STORY_WEAPONS[k].light.map((d) => ({ t: d.t, fin: d.fin ? 1 : 0, sp: d.spin ? 1 : 0 })), h: { t: R.STORY_WEAPONS[k].heavy.t, sp: R.STORY_WEAPONS[k].heavy.spin ? 1 : 0 } })) : undefined,
+      cw: R.STORY.comboWindow,
+      taken: this.takenClasses(p), room: this.multi ? this.code : undefined, mates: this.multi ? [...this.players.values()].map((q) => ({ n: q.name, c: q.story.cls, o: q === this.owner ? 1 : 0 })) : undefined,
+      slots: [0, 1, 2].map((k) => { const o = k === p.slotCur ? p.story : p.slots[k]; return o && o.cls ? { c: o.cls, l: o.lvl | 0, s: o.stage | 0 } : null; }), slot: p.slotCur | 0,
+    });
+  }
+
+  // ---------------------------------------------------------------
+  //  Dialogues et missions (monde ouvert)
+  // ---------------------------------------------------------------
+  /** Dialogue montré à tout le groupe (à plusieurs) ou seulement à p (solo). */
+  dlgAll(p, npc, lines, extra = {}) {
+    if (!this.multi) return this.dlg(p, npc, lines, extra);
+    for (const q of this.players.values()) this.dlg(q, npc, lines, extra);
+  }
+
+  sendStoryAll(full) { for (const q of this.players.values()) this.sendStory(q, full); }
+
+  dlg(p, npc, lines, extra = {}) {
+    p.talkT = Math.min(this.multi ? 14 : 40, 6 * lines.length + 4);   // les ennemis se figent pendant le dialogue
+    p.send({ t: 'dlg', npc, lines: lines.map(([who, text, cam]) => (cam ? { who, text, cam } : { who, text })), ...extra });
+  }
+
+  /** Le joueur parle à un personnage (touche E près de lui). */
+  talk(p, npcId) {
+    if (!p.alive) return;
+    const n = this.npc(npcId);
+    if (!n || hyp(p.x - n.x, p.y - n.y) > 420) return;
+    if (n.id === 'yuki') { this.dlg(p, 'yuki', [['yuki', "Bienvenue chez Yuki ! Trousses de secours, adrénaline, blindage... Regarde, chasseur."]]); this.sendMarket(p); return; }
+    if (n.id === 'tetsu') { this.dlg(p, 'tetsu', [['tetsu', "Bienvenue à la forge ! Je peux améliorer ton arme, chasseur : chaque niveau la rend plus mortelle."]]); this.sendShop(p); return; }
+    const M = this.mission();
+    if (this.multi && p !== this.owner && ((M && this.q.state === 'idle' && M.giver === n.id) || (!M && n.id === 'lina') || (this.q.state === 'idle' && this.availSide(n.id)))) {
+      p.send({ t: 'note', m: `Seul le chef du groupe (${this.owner.name}) peut lancer les missions.` });
+      return;
+    }
+    if (M && this.q.state === 'idle' && M.giver === n.id) {
+      this.dlgAll(p, n.id, M.intro);
+      this.q = { state: 'active', gi: 0, spawned: false, ids: new Set(), total: 0 };
+      this.sendStory(p);
+      return;
+    }
+    if (this.q.state === 'idle') {   // quête annexe proposée par ce personnage ?
+      const sq = this.availSide(n.id);
+      if (sq) {
+        this.side = sq;
+        this.dlgAll(p, n.id, sq.intro);
+        this.q = { state: 'active', gi: 0, spawned: false, ids: new Set(), total: 0 };
+        this.sendStory(p);
+        return;
+      }
+    }
+    if (!M && n.id === 'lina') {   // chapitre terminé : nouveau contrat plus dur
+      this.dlg(p, 'lina', [['lina', "Une nouvelle mission ? Les Portes d'Ombre se sont rouvertes, et leurs Soldats sont plus forts. Reprends la route, chasseur."]]);
+      { const ns = p.story.stage + 1; for (const q of (this.multi ? this.players.values() : [p])) { q.story.stage = ns; q.story.mi = 0; q.dirty = true; } }
+      this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
+      this.sendStory(p);
+      return;
+    }
+    const c = City.CHAT[n.id] || City.CHAT.lina;
+    const lines = (!M ? c.done : c.wait) || c.wait;
+    const t = Array.isArray(lines[0]) ? lines[0] : [lines[Math.floor(Math.random() * lines.length)]];
+    this.dlg(p, n.id, [[n.id, t[0]]]);
+  }
+
+  nearestAlive(x, y) {
+    let best = null, bd = Infinity;
+    for (const q of this.players.values()) { if (!q.alive) continue; const d = hyp(q.x - x, q.y - y); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+
+  spawnGroup() {
+    const p = this.owner, M = this.cur();
+    if (!M) return;
+    const grp = M.groups[this.q.gi];
+    // niveau des ennemis : suit l'AVANCEMENT de l'histoire (pas ton niveau) -> monter de niveau te rend vraiment plus fort
+    const lvl = Math.max(1, 1 + 2 * (p.story.mi | 0) + (p.story.stage - 1) * 4);
+    let n = 0;
+    const total = grp.reduce((s, [, c]) => s + c, 0);
+    const isBoss = grp.some(([t]) => R.MONSTERS[t].tier === 'boss');
+    for (const [type, count] of grp) {
+      for (let i = 0; i < count; i++, n++) {
+        const a = (n / total) * TAU + rnd(-0.3, 0.3);
+        const d = isBoss ? 0 : rnd(250, M.where.r * 0.85);
+        const m = this.spawnMonster(this.variant(type, p.story.stage | 0), lvl, M.where.x + Math.cos(a) * d, M.where.y + Math.sin(a) * d);
+        m.target = this.nearestAlive(M.where.x, M.where.y) || p; m.phase = 0;
+        this.q.ids.add(m.id);
+        if (m.d.tier === 'boss') this.boss = m;
+      }
+    }
+    this.q.spawned = true;
+    this.emit({ e: 'wave', x: M.where.x, y: M.where.y, n: this.q.gi + 1, boss: isBoss ? 1 : 0 });
+    if (isBoss && M.bossCine && !this.side) this.dlgAll(p, 'vargas', M.bossCine, { cine: 1 });
+    for (const q of (this.multi ? this.players.values() : [p])) q.send({ t: 'note', m: isBoss ? `⚠ ${R.MONSTERS[grp[0][0]].name} !` : `Des ennemis surgissent !` });
+    this.sendStoryAll();
+  }
+
+  completeSide() {
+    const o = this.owner, Q = this.side;
+    for (const p of (this.multi ? [...this.players.values()] : [o])) {
+      const S = p.story;
+      const xp = Math.floor(Q.xp * 1.0 * (1 + (S.stage - 1) * 0.5) * (isNight() ? 1.3 : 1));
+      const tpw = Q.tp | 0;
+      S.bonusTp = Math.min(60, (S.bonusTp | 0) + tpw);
+      const gq = Math.round((60 + 30 * (S.stage - 1) + 20 * (S.mi | 0)) * (isNight() ? 1.3 : 1));
+      S.gold = (S.gold | 0) + gq;
+      const lv = p.gainStoryXp(xp);
+      p.send({ t: 'note', m: `Quête annexe terminée : ${Q.title}  (+${xp} XP, +${tpw} point${tpw > 1 ? 's' : ''} de progression)` });
+      p.send({ t: 'qdone2', title: Q.title, xp, tp: tpw, gold: gq });
+      if (lv) this.emit({ e: 'lvl', x: p.x, y: p.y, id: p.id });
+      this.emit({ e: 'victory', x: p.x, y: p.y });
+      this.dlg(p, Q.giver, Q.outro, Q.cine ? { cine: 1 } : {});
+      S.sqd = [...(S.sqd || []), Q.id];
+      if (Q.id === 'q_kitsune') { S.mount = 1; p.send({ t: 'note', m: 'Le Kitsune te reconnaît : tu peux maintenant le chevaucher ! (touche de monture)' }); }
+      p.dirty = true; p.urgent = true;
+      try { p.save(); } catch (e) { console.error(e); }
+    }
+    this.side = null;
+    this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
+    this.boss = null;
+    this.sendStoryAll();
+  }
+
+  completeMission() {
+    if (this.side) return this.completeSide();
+    const o = this.owner, M = this.mission();
+    if (!M) return;
+    const mi0 = o.story.mi | 0, st0 = o.story.stage | 0;   // la mission est celle du chef de groupe : mêmes récompenses pour tous
+    for (const p of (this.multi ? [...this.players.values()] : [o])) {
+      const S = p.story;
+      const mxp = Math.floor(M.xp * 1.0 * (1 + (st0 - 1) * 0.5) * (isNight() ? 1.3 : 1));
+      const bossBonus = M.id === 'm3' && st0 >= 2;
+      const gm = Math.round((100 + 60 * mi0 + 80 * (st0 - 1)) * (isNight() ? 1.3 : 1) * (bossBonus ? 2.5 : 1));
+      if (bossBonus) { S.bonusTp = Math.min(60, (S.bonusTp | 0) + 2); p.send({ t: 'note', m: 'Butin du boss : or x2,5 et +2 points de progression !' }); }
+      S.gold = (S.gold | 0) + gm;
+      const lv = p.gainStoryXp(mxp);
+      p.send({ t: 'note', m: `Mission accomplie : ${M.title}  (+${mxp} XP d'histoire)` });
+      p.send({ t: 'qdone2', title: M.title, xp: mxp, tp: 0, main: 1, gold: gm });
+      if (lv) { this.emit({ e: 'lvl', x: p.x, y: p.y, id: p.id }); }
+      this.emit({ e: 'victory', x: p.x, y: p.y });
+      this.dlg(p, 'lina', M.outro, M.id === 'm3' ? { cine: 1, radio: 1 } : { radio: 1 });
+      p.pendChoice = { gm, mxp, title: M.title };
+      if (p === o || ((S.mi | 0) === mi0 && (S.stage | 0) === st0)) S.mi = (S.mi | 0) + 1;   // les invités qui étaient au même point avancent avec le chef
+      if (M.chapterEnd) { S.clears++; S.best = Math.max(S.best, S.stage); }
+      p.urgent = true;
+      try { p.save(); } catch (e) { console.error(e); }
+    }
+    this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
+    this.boss = null;
+    this.sendStoryAll();
+  }
+
+  updateMission(dt) {
+    const M = this.cur();
+    if (!this.owner || !M || this.q.state !== 'active') return;
+    if (!this.q.spawned) {
+      // les ennemis apparaissent quand quelqu'un du groupe approche de la zone
+      for (const p of this.players.values()) {
+        if (p.alive && hyp(p.x - M.where.x, p.y - M.where.y) < M.where.r + 1300) { this.spawnGroup(); break; }
+      }
+      return;
+    }
+    let alive = 0;
+    for (const id of this.q.ids) { const m = this.monsters.get(id); if (m && !m.dead && m.hp > 0) alive++; }
+    if (alive === 0) {
+      this.q.gi++;
+      this.q.ids = new Set(); this.q.spawned = false;
+      if (this.q.gi >= M.groups.length) this.completeMission();
+      else this.spawnGroup();
+    }
+  }
+
+  // ---------------------------------------------------------------
+  //  Combat de mêlée : coups légers enchaînés et coup puissant
+  // ---------------------------------------------------------------
+  melee(p, heavy) {
+    if (!p.story.cls) return;
+    if (p.riding) { p.riding = false; p.meDirty = true; }   // attaquer fait descendre de monture
+    if (!this.canAct(p) || p.dashT > 0 || p.ultT > 0 || p.sdT > 0) return;
+    if (p.mCd > 0) {   // trop tôt : le coup est gardé en mémoire et part dès que possible
+      if (p.mCd <= R.STORY.buffer) p.mBuf = heavy ? 'h' : 'l';
+      return;
+    }
+    const W = R.STORY_WEAPONS[p.story.wpn] || R.STORY_WEAPONS.sword;
+    let step;
+    let def;
+    if (heavy) {
+      def = W.heavy;
+      step = -1;
+    } else {
+      step = (this.time - p.mLast <= R.STORY.comboWindow && p.mStep >= 0 && p.mStep < W.light.length - 1) ? p.mStep + 1 : 0;
+      def = W.light[step];
+    }
+    // assistance : on se tourne vers l'ennemi verrouillé (ou le plus proche devant soi)
+    let target = null;
+    if (p.tgKind === 'm') { const t = this.monsters.get(p.tgId); if (t && !t.dead && hyp(t.x - p.x, t.y - p.y) <= def.range * R.STORY.assistRange + t.r + (def.lunge || 0)) target = t; }
+    if (!target) {
+      let bd = def.range * 1.5;
+      for (const t of this.monsters.values()) {
+        if (t.dead) continue;
+        const d = hyp(t.x - p.x, t.y - p.y) - t.r;
+        if (d < bd && Math.abs(angDiff(Math.atan2(t.y - p.y, t.x - p.x), p.aim)) < 1.2) { bd = d; target = t; }
+      }
+    }
+    if (target) p.aim = Math.atan2(target.y - p.y, target.x - p.x);
+    // petit bond vers l'avant (vers la cible, sans la traverser)
+    let lunge = def.lunge || 0;
+    if (target) lunge = Math.min(lunge, Math.max(0, hyp(target.x - p.x, target.y - p.y) - target.r - p.r - 20));
+    if (!target) lunge = Math.min(lunge, 20);
+    lunge = Math.min(lunge, 190);
+    if (lunge > 0) { p.lgDist = lunge; p.lgT = 0.16; p.lgA = p.aim; }   // bond progressif (plus de téléportation)
+    // dégâts
+    const att = this.attOf(p);
+    let mult = def.m;
+    const counter = p.pdT > 0;
+    if (counter) { mult *= R.STORY.counterMult; att.crit += 40; }
+    if (def.critBonus) att.crit += def.critBonus;
+    if (heavy && p.mStep >= 1 && this.time - p.mLast <= R.STORY.comboWindow) mult *= 1.25;   // coup puissant en fin de combo : plus fort
+    let hits = 0;
+    for (const t of this.targetsFor(p)) {
+      if (!(def.spin ? hyp(t.x - p.x, t.y - p.y) <= def.range + t.r : this.inCone(p.x, p.y, p.aim, def.range, def.arc, t))) continue;
+      const dealt = this.damage(p, att, t, mult, { kb: def.kb, k: def.fin || heavy ? 1 : counter ? 3 : 0 });
+      if (dealt) {
+        hits++;
+        if (def.stun && t.hp > 0 && t.isMonster && t.d.tier !== 'boss') this.stunMonster(t, def.stun);
+      }
+    }
+    if (hits) p.ult = Math.min(100, p.ult + hits * (heavy || def.fin ? R.STORY.ultHeavy : R.STORY.ultHit));
+    if (counter && hits) p.pdT = 0;
+    p.mStep = heavy ? -1 : (def.fin ? -1 : step);
+    p.mLast = this.time;
+    p.mCd = def.t;
+    p.mBuf = null;
+    this.emit({ e: 'mel', id: p.id, x: p.x, y: p.y, a: p.aim, bo: def.bolt ? def.range : 0, c: heavy ? 9 : step, w: R.STORY_WEAPON_IDS.indexOf(p.story.wpn), f: def.fin ? 1 : 0, sp: def.spin ? 1 : 0, ar: def.arrow ? 1 : 0, n: hits, ct: counter ? 1 : 0 });
+  }
+
+  /** Esquive parfaite : l'attaque ennemie arrive au tout début de l'esquive. */
+  onDodged(p, src) {
+    if (p.pdUsed || p.dodgeT < R.DODGE.invuln - R.STORY.perfect) return;
+    p.pdUsed = true;
+    p.pdT = R.STORY.counter;
+    p.ult = Math.min(100, p.ult + R.STORY.ultPerfect);
+    p.energy = Math.min(p.maxEnergy, p.energy + 20);
+    this.slowT = R.STORY.perfectSlow;
+    this.emit({ e: 'pdodge', id: p.id, x: p.x, y: p.y });
+    // riposte : l'ennemi dont tu viens d'esquiver le coup reste ouvert un instant
+    if (src && src.isMonster && !src.dead && src.d.story) {
+      if (src.d.tier === 'boss') src.openUntil = Date.now() + 1400;
+      else this.stunMonster(src, src.d.tier === 'elite' ? 0.9 : 1.2);
+    }
+  }
+
+  /** Assassin : « Pas de l'ombre » - bond fulgurant en ligne droite (8 m), invulnérable pendant le bond, blesse ceux qu'on traverse. Recharge 4 s. */
+  shadowStep(p) {
+    if (p.story.cls === 'support') return this.healWave(p);
+    if (p.story.cls !== 'assassin') return;
+    if (!this.canAct(p) || p.dashT > 0 || p.ultT > 0 || p.climb || p.air || p.sdT > 0) return;
+    if (p.sdCd > 0) return;
+    let dx = p.input.mx, dy = p.input.my;
+    if (hyp(dx, dy) < 0.1) { dx = Math.cos(p.aim); dy = Math.sin(p.aim); }
+    const l = hyp(dx, dy) || 1;
+    p.sdDx = dx / l; p.sdDy = dy / l;
+    p.sdT = 0.2; p.sdHit = new Set();
+    p.sdCd = SD_CD * (1 - Math.min(60, p.st.sp.haste) / 100);
+    p.invuln = Math.max(p.invuln, 0.32);
+    p.mStep = -1; p.mCd = 0; p.mBuf = null;
+    this.emit({ e: 'dash', id: p.id, x: p.x, y: p.y, a: Math.atan2(p.sdDy, p.sdDx), tr: 3 });
+  }
+
+  /** Soigne un joueur (jamais plus que sa vie max) et l'annonce par un effet. */
+  healPlayer(src, q, amount) {
+    if (!q || !q.alive || amount <= 0) return 0;
+    const before = q.hp;
+    q.hp = Math.min(q.maxHp, q.hp + amount);
+    const got = q.hp - before;
+    if (got > 0) { q.dirty = true; q.meDirty = true; }
+    return got;
+  }
+
+  /** Soutien : « Onde de soin » (touche Q) - soigne 28 % de la vie max de chaque allié proche (et de soi). Recharge 8 s. */
+  healWave(p) {
+    if (!this.canAct(p) || p.sdT > 0 || p.ultT > 0 || p.sdCd > 0) return;
+    p.sdCd = 8 * (1 - Math.min(60, p.st.sp.haste) / 100);
+    for (const q of this.players.values()) {
+      if (q.alive && hyp(q.x - p.x, q.y - p.y) <= 800) this.healPlayer(p, q, q.maxHp * 0.28);
+    }
+    this.emit({ e: 'boom', x: p.x, y: p.y, r: 800, k: 'meteor' });
+    p.ult = Math.min(100, p.ult + 8);
+  }
+
+  /** Déplacement du bond (appelé par la boucle de mouvement) : petits pas pour ne jamais traverser un mur. */
+  shadowMove(p, dt) {
+    const step = Math.min(dt, p.sdT);
+    const dist = SD_DIST / 0.2 * step;
+    const n = Math.max(1, Math.ceil(dist / 30));
+    const att = this.attOf(p);
+    for (let i = 0; i < n; i++) {
+      const ox = p.x, oy = p.y;
+      this.walk(p, ox + p.sdDx * dist / n, oy + p.sdDy * dist / n);
+      for (const t of this.targetsFor(p)) {
+        if (p.sdHit.has(t.id) || t.dead) continue;
+        if (hyp(t.x - p.x, t.y - p.y) > p.r + t.r + 50) continue;
+        p.sdHit.add(t.id);
+        const dealt = this.damage(p, att, t, 1.3, { kb: 160, k: 1 });
+        if (dealt) p.ult = Math.min(100, p.ult + R.STORY.ultHit);
+      }
+      if (hyp(p.x - ox, p.y - oy) < dist / n * 0.4) { p.sdT = 0; return; }   // mur : le bond s'arrête
+    }
+    p.sdT -= dt;
+    if (p.sdT <= 0) { p.sdT = 0; this.emit({ e: 'dash', id: p.id, x: p.x, y: p.y, a: Math.atan2(p.sdDy, p.sdDx), tr: 3 }); }
+  }
+
+  dodge(p) {
+    if (p.sdT > 0) return;
+    const before = p.dashT;
+    super.dodge(p);
+    if (p.dashT > 0 && before <= 0) { p.pdUsed = false; p.mStep = -1; p.mCd = 0; }
+  }
+
+  castSkill(p, idx, dist) {
+    const before = p.cds[idx];
+    super.castSkill(p, idx, dist);
+    if (p.cds[idx] > before) p.ult = Math.min(100, p.ult + R.STORY.ultSkill);
+  }
+
+  /** Attaque ultime : jauge pleine -> déchaînement de l'ombre autour du héros. */
+  ultimate(p) {
+    if (!this.canAct(p) || p.ult < 100 || p.ultT > 0) return;
+    p.ult = 0;
+    p.ultT = R.STORY.ult.delay;
+    p.invuln = Math.max(p.invuln, R.STORY.ult.invuln);
+    this.slowT = Math.max(this.slowT, R.STORY.ult.delay);
+    this.emit({ e: 'ult', id: p.id, x: p.x, y: p.y, a: p.aim, w: R.STORY_WEAPON_IDS.indexOf(p.story.wpn) });
+  }
+
+  ultimateHit(p) {
+    const U = R.STORY.ult;
+    const att = this.attOf(p);
+    att.crit += 30;
+    for (const t of this.targetsFor(p)) {
+      if (hyp(t.x - p.x, t.y - p.y) > U.radius + t.r) continue;
+      this.damage(p, att, t, U.mult, { kb: U.kb, k: 1 });
+      if (t.hp > 0 && t.isMonster && t.d.tier !== 'boss') this.stunMonster(t, U.stun);
+    }
+    this.emit({ e: 'ultboom', id: p.id, x: p.x, y: p.y, r: U.radius });
+    if (p.story.cls === 'support') {                       // Soutien : grand soin pour tout le groupe proche
+      for (const q of this.players.values()) if (q.alive && hyp(q.x - p.x, q.y - p.y) <= 1100) this.healPlayer(p, q, q.maxHp * 0.55);
+    }
+  }
+
+  /** Choix de la classe d'histoire (une seule fois) : elle donne l'arme, qui ne peut pas être changée. */
+  /** Recommencer l'histoire depuis le début : niveau, classe et missions remis à zéro. */
+  /** Achète des rangs dans l'arbre de progression (n rangs, 1000 = autant que possible). */
+  buyTree(p, id, n) {
+    if (!p || typeof id !== 'string') return;
+    const S = p.story;
+    S.tree = S.tree || {};
+    let bought = 0;
+    const want = Math.max(1, Math.min(1000, n | 0 || 1));
+    for (let i = 0; i < want; i++) {
+      if (ST.block(S.tree, id, S.lvl, S.bonusTp)) break;
+      S.tree[id] = (S.tree[id] | 0) + 1;
+      bought++;
+    }
+    if (bought) { p.recompute(); p.dirty = true; p.meDirty = true; p.urgent = true; }
+    this.sendStory(p, false);
+  }
+
+  /** Reprend tous les points de l'arbre (gratuit dans l'histoire). */
+  respecTree(p) {
+    if (!p) return;
+    p.story.tree = {};
+    p.recompute(); p.dirty = true; p.meDirty = true; p.urgent = true;
+    this.sendStory(p, false);
+  }
+
+  /** Change d'emplacement de sauvegarde (0, 1 ou 2) : enregistre l'actuel, charge l'autre. */
+  switchSlot(p, i) {
+    i = i | 0;
+    if (!p || i < 0 || i > 2 || i === p.slotCur) return;
+    if (this.q.state === 'active' && this.monsters.size > 0) { p.send({ t: 'note', m: "Termine d'abord le combat en cours avant de changer de sauvegarde." }); return; }
+    const nx = p.slots[i];
+    if (nx && nx.cls && this.takenClasses(p).includes(nx.cls)) { p.send({ t: 'note', m: `Cette sauvegarde est une classe (${R.STORY_CLASSES[nx.cls].name}) déjà prise dans la salle.` }); return; }
+    p.slots[p.slotCur] = p.story;
+    if (p.story.cls) require('./savefile').write(p.id, p.story, p.slotCur);
+    p.story.pos = { x: Math.round(p.x), y: Math.round(p.y) };
+    p.slotCur = i;
+    p.loadStory(p.slots[i] || {});
+    p.slots[i] = p.story;
+    p.riding = false; p.mStep = -1; p.mBuf = null; p.ult = 0; p.talkT = 0; p.sdT = 0; p.sdCd = 0;
+    for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
+    this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
+    this.side = null;
+    p.recompute();
+    this.respawn(p, false);
+    this.resumeFromSave(p);
+    p.dirty = true; p.meDirty = true; p.urgent = true;
+    this.sendStory(p, true);
+    p.send({ t: 'note', m: p.story.cls ? `Sauvegarde ${i + 1} chargée (${R.STORY_CLASSES[p.story.cls].name}, niveau ${p.story.lvl}).` : `Sauvegarde ${i + 1} : nouvelle partie. Choisis ta classe.` });
+  }
+
+  resetStory(p) {
+    if (!p) return;
+    p.story.tree = {};
+    p.story.bonusTp = 0; p.story.gold = 0; p.story.wt = 0; p.story.mount = 0; p.story.mo = []; p.story.mk = ''; p.story.chests = []; p.story.fts = []; p.riding = false; p.story.lvl = 1; p.story.xp = 0; p.story.stage = 1; p.story.mi = 0; p.story.cls = ''; p.story.wpn = 'dagger'; p.story.pos = null; p.story.qs = null; p.story.sqd = []; this.side = null;
+    p.mStep = -1; p.mBuf = null; p.ult = 0; p.talkT = 0;
+    for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
+    this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
+    p.recompute();
+    this.respawn(p, false);
+    p.dirty = true; p.meDirty = true;
+    this.sendStory(p, true);
+    p.send({ t: 'note', m: "L'histoire recommence depuis le début. Choisis ta classe." });
+  }
+
+  chooseClass(p, k) {
+    if (p.story.cls || !R.STORY_CLASSES[k]) return;
+    if (this.takenClasses(p).includes(k)) { p.send({ t: 'note', m: `La classe ${R.STORY_CLASSES[k].name} est déjà prise par un autre joueur de la salle.` }); return; }
+    p.story.cls = k;
+    p.story.wpn = R.STORY_CLASSES[k].weapon;
+    p.mStep = -1;
+    p.recompute();
+    p.hp = p.maxHp;
+    p.dirty = true; p.meDirty = true;
+    p.send({ t: 'note', m: `Classe choisie : ${R.STORY_CLASSES[k].name}. Ton arme : ${R.STORY_WEAPONS[p.story.wpn].name}.` });
+    this.sendStory(p);
+    if (p.story.stage <= 1 && (p.story.mi | 0) === 0 && (p.story.lvl | 0) <= 1) {   // première fois : on explique le contexte
+      this.dlg(p, 'narr', [
+        ['narr', "Village de Yoruzato. Il y a trois nuits, la Porte d'Ombre, le grand torii du nord, s'est ouverte. Des Soldats de l'Ombre en sont sortis et descendent dans les rues.", [0, 500, 24, 0, -2350, 10]],
+        ['narr', "Seuls les Éveillés, des chasseurs dotés d'une arme née de l'ombre, peuvent les combattre. Le sanctuaire des Chasseurs d'ombre tient encore quelques rues, mais ses rangs fondent.", [0, -1200, 7, 0, -2350, 9]],
+        ['narr', "Tu viens de t'éveiller dans une ruelle, sans aucun souvenir. Haruka, gardienne du sanctuaire, t'attend juste devant toi.", [330, 1050, 3.2, 120, 780, 1.7]],
+        ['narr', "Approche-toi du personnage marqué d'un point d'exclamation et appuie sur X pour lui parler. Clic gauche : attaquer. Clic droit : coup puissant. Espace : esquiver."],
+      ], { cine: 1 });
+    }
+  }
+
+  // ---------------------------------------------------------------
+  //  Boss à phases
+  // ---------------------------------------------------------------
+  updatePhases(dt) {
+    for (const m of this.monsters.values()) {
+      if (m.phaseInvuln > 0) m.phaseInvuln -= dt;
+      const ph = m.d.phases;
+      if (!ph || m.dead) continue;
+      const frac = m.hp / m.maxHp;
+      const next = ph[m.phase | 0];
+      if (next && frac <= next.at) {
+        // nouvelle phase : nouvelles attaques, plus rapide, onde de choc, bref instant d'invulnérabilité
+        m.phase = (m.phase | 0) + 1;
+        m.d = { ...m.d, abilities: next.abilities };
+        m.speed = m.d.speed * (next.speed || 1);
+        m.enraged = !!next.enrage || m.enraged;
+        m.state = 'idle'; m.cur = null; m.dash = null; m.zones = null; m.acd = {};
+        m.phaseInvuln = 1.6;
+        m.stunT = 0;
+        for (const p of this.players.values()) {
+          const dx = p.x - m.x, dy = p.y - m.y, l = hyp(dx, dy) || 1;
+          if (l < 380 && p.alive) { this.walkLine(p, p.x + (dx / l) * 220, p.y + (dy / l) * 220); }
+        }
+        this.emit({ e: 'phase', id: m.id, x: m.x, y: m.y, n: m.phase + 1, r: 380 });
+        for (const p of this.players.values()) p.send({ t: 'note', m: `⚠ ${next.name}` });
+      }
+    }
+  }
+
+  shopList(p) {
+    const S = p.story, names = WEAPON_TIERS[S.wpn] || WEAPON_TIERS.sword, wt = Math.min(3, S.wt | 0);
+    return names.map((n, i) => ({ k: i + 1, n, pr: TIER_PRICE[i], own: wt >= i + 1 ? 1 : 0, eq: wt === i + 1 ? 1 : 0, lock: wt < i ? 1 : 0, mu: Math.round((TIER_MULT[i + 1] - 1) * 100), pn: passivesOf(S.wpn)[i].n, pd: passivesOf(S.wpn)[i].d }));
+  }
+
+  sendShop(p) { p.send({ t: 'sshop', gold: p.story.gold | 0, x: 7350, y: 560, base: (R.STORY_WEAPONS[p.story.wpn] || {}).name || '', bm: Math.round((TIER_MULT[Math.min(3, p.story.wt | 0)] - 1) * 100), l: this.shopList(p) }); }
+
+  /** Dégâts : l'arme améliorée à la forge frappe plus fort. */
+  attOf(p) {
+    const a = super.attOf(p), wt = Math.min(3, p.story.wt | 0), w = p.story.wpn;
+    a.atk *= TIER_MULT[wt];
+    const add = (k, v) => { a[k] = (a[k] || 0) + v; };
+    if (w === 'dagger') { if (wt >= 1) add('lifesteal', 6); if (wt >= 2) { add('crit', 15); add('cdmg', 25); } if (wt >= 3) add('execute', 40); }
+    else if (w === 'staff') { if (wt >= 1) add('lifesteal', 5); if (wt >= 2) a.atk *= 1.15; if (wt >= 3) { add('crit', 10); add('cdmg', 60); } }
+    else if (w === 'axe') { if (wt >= 2) add('lifesteal', 5); if (wt >= 3 && p.hp < p.maxHp * 0.5) a.atk *= 1.3; }
+    else if (w === 'bow') { if (wt >= 1) add('crit', 12); if (wt >= 2) a.atk *= 1.2; if (wt >= 3) { add('cdmg', 40); add('execute', 50); } }
+    else { if (wt >= 1) add('lifesteal', 4); if (wt >= 2) { add('crit', 10); add('cdmg', 30); } if (wt >= 3) add('execute', 30); }
+    return a;
+  }
+
+  /** Difficulté de l'histoire (0 facile, 1 normal, 2 difficile) : change la vie et les dégâts des ennemis qui apparaissent. */
+  spawnMonster(typeId, level, x, y, o = {}) {
+    const m = super.spawnMonster(typeId, level, x, y, o);
+    let p = this.owner && this.players.has(this.owner.id) ? this.owner : null;
+    if (!p) for (const q of this.players.values()) { p = q; break; }
+    const df = p && p.story ? (p.story.diff == null ? 1 : p.story.diff | 0) : 1;
+    const k = df === 0 ? [0.7, 0.7] : df === 2 ? [1.5, 1.35] : [1, 1];
+    if (isNight()) { k[0] *= 1.25; k[1] *= 1.2; m.night = true; }
+    if (this.multi) { const n = Math.max(1, this.players.size); k[0] *= 1 + 0.7 * (n - 1); k[1] *= 1 + 0.12 * (n - 1); }   // plus de joueurs : ennemis plus costauds
+    m.hp = m.maxHp = Math.max(1, Math.round(m.maxHp * k[0]));
+    m.atk = m.atk * k[1];
+    // combat « esquive et riposte » : ennemis plus agressifs, boss plus costauds
+    if (m.d.story) {
+      const boss = m.d.tier === 'boss';
+      m.atk *= boss ? 1.1 : 1.15;
+      m.hp = m.maxHp = Math.round(m.maxHp * (boss ? 1.25 : 1.1));
+      m.cdK = boss ? 0.9 : 0.8;
+      m.seqN = 0; m.light = 0;
+    }
+    return m;
+  }
+
+  /** Variété d'ennemis : certains soldats sont remplacés par des esquiveurs, des mages (zones au sol) ou des invocateurs ; le chapitre 2 a son propre boss. */
+  variant(type, stage) {
+    const r = Math.random(), hi = stage >= 2;
+    if (type === 's_boss' && stage >= 2) return 's_boss2';
+    if (type === 's_archer' && r < (hi ? 0.5 : 0.3)) return 's_mage';
+    if (type === 's_grunt' && r < (hi ? 0.3 : 0.15)) return 's_dodger';
+    if (type === 's_assassin' && r < (hi ? 0.25 : 0)) return 's_dodger';
+    if (type === 's_brute' && r < (hi ? 0.45 : 0.25)) return 's_summoner';
+    return type;
+  }
+
+  /** Les esquiveurs (et le boss du chapitre 2) évitent parfois un coup : pas de dégâts, petit pas de côté. */
+  damage(src, att, tgt, mult, o = {}) {
+    if (tgt && tgt.isMonster && tgt.d && tgt.d.dodger && !tgt.dead && Date.now() > (tgt.dodgeCd || 0) && tgt.state !== 'dash' && Math.random() < tgt.d.dodger) {
+      tgt.dodgeCd = Date.now() + 2200;
+      const a = Math.atan2(tgt.y - src.y, tgt.x - src.x) + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2;
+      const nx = tgt.x + Math.cos(a) * 130, ny = tgt.y + Math.sin(a) * 130;
+      if (City.walkAt(nx, ny)) { tgt.x = nx; tgt.y = ny; }
+      this.emit({ e: 'dodge', x: tgt.x, y: tgt.y, id: tgt.id });
+      return 0;
+    }
+    // fenêtres de riposte : un ennemi qui vient de frapper fort (récupération longue) ou de rater une esquive subit plus
+    if (tgt && tgt.isMonster && tgt.d && tgt.d.story && src && src.isPlayer) {
+      if (tgt.state === 'rec' && tgt.recT > 0.35) mult *= 1.3;
+      if (tgt.openUntil > Date.now()) mult *= 1.5;
+    }
+    const dealt = super.damage(src, att, tgt, mult, o);
+    // Soutien : chaque coup donné soigne le joueur le plus blessé à proximité
+    if (dealt > 0 && src && src.isPlayer && src.story && src.story.cls === 'support' && tgt && tgt.isMonster) {
+      let best = null, br = 2;
+      for (const q of this.players.values()) {
+        if (!q.alive || hyp(q.x - src.x, q.y - src.y) > 900) continue;
+        const rt = q.hp / q.maxHp;
+        if (rt < br) { br = rt; best = q; }
+      }
+      if (best && br < 1) { best.hp = Math.min(best.maxHp, best.hp + Math.max(1, dealt * 0.4)); best.dirty = true; best.meDirty = true; }
+    }
+    return dealt;
+  }
+
+  /** Choix d'attaque : les boss suivent un rythme à apprendre (coups rapides, puis une attaque spéciale, puis une ouverture). */
+  pickAbility(m, t, d, ready) {
+    const isSpecial = (a) => !(a.shape === 'cone' || (a.shape === 'circle' && a.radius <= 200));
+    if (m.d.tier === 'boss') {
+      const specials = ready.filter(isSpecial), lights = ready.filter((a) => !isSpecial(a));
+      // après deux séries de coups rapides, on lance la prochaine attaque spéciale, dans un ordre fixe
+      if (specials.length && (m.light >= 2 || !lights.length)) {
+        const all = m.d.abilities.filter((a) => isSpecial(a) && !a.chainOnly);
+        let pick = null;
+        for (let i = 0; i < all.length && !pick; i++) {
+          const c = all[((m.seqN | 0) + i) % all.length];
+          if (specials.includes(c)) { pick = c; m.seqN = ((m.seqN | 0) + i + 1) % all.length; }
+        }
+        m.light = 0;
+        if (pick) { m.extraRec = pick.shape === 'summon' ? 0.2 : 0.5; return pick; }
+      }
+      if (lights.length) { m.light++; return lights[0]; }
+      return null;
+    }
+    // ennemis normaux : attaques spéciales en priorité quand elles sont prêtes
+    return super.pickAbility(m, t, d, ready);
+  }
+
+  /** Rôles : les lames furtives contournent pour frapper dans le dos, les soldats se répartissent autour du joueur. */
+  roleMove(m, t, dx, dy, d, dt, mayAttack) {
+    if (m.d.story && m.d.tier === 'boss') {
+      // le boss recule pour lancer son attaque spéciale quand tu es trop près (sinon il ne ferait que du corps à corps)
+      if ((m.light | 0) >= 2 && d < 280 && m.d.abilities.some((a) => !a.chainOnly && !(a.shape === 'cone' || (a.shape === 'circle' && a.radius <= 200)) && !(m.acd[a.id] > 0))) {
+        this.moveMonster(m, m.x - dx, m.y - dy, 0.95, dt);
+        m.retreatT = (m.retreatT || 0) + dt;
+        if (m.retreatT > 1.6) { m.retreatT = 0; m.light = 0; }   // si coincé contre un mur, on reprend le combat
+        return true;
+      }
+      m.retreatT = 0;
+      return false;
+    }
+    if (!m.d.story || m.d.keep) return false;
+    const id = m.type;
+    if (id === 's_assassin' || id === 's_dodger') {
+      if (d > m.r + t.r + 70) {
+        const back = (t.aim === undefined ? m.ang : t.aim) + Math.PI;
+        const bx = t.x + Math.cos(back) * 90, by = t.y + Math.sin(back) * 90;
+        const near = d < 330;
+        this.moveMonster(m, near ? bx : t.x, near ? by : t.y, 1.05, dt);
+        return true;
+      }
+      return false;
+    }
+    // soldats et élites : places réparties régulièrement autour du joueur, qui changent de temps en temps
+    m.slotT = (m.slotT || 0) - dt;
+    if (m.slotT <= 0) {
+      m.slotT = 1.2;
+      const mates = [];
+      for (const x of this.monsters.values()) if (x.target === t && x.d.story && !x.d.keep && x.d.tier !== 'boss') mates.push(x);
+      const i = mates.indexOf(m);
+      if (i >= 0) m.slot = (t.id * 0.7 + (i * Math.PI * 2) / mates.length + (Math.floor(this.time / 4) | 0) * 0.4) % (Math.PI * 2);
+    }
+    return false;
+  }
+
+  /** Après la mission : Haruka te laisse choisir ta récompense bonus (envoyée quand le dialogue est fini). */
+  offerChoice(p) {
+    const c = p.pendChoice || this.pendingChoice;
+    if (!c || p.choiceOpen) return;
+    p.choiceOpen = c; p.pendChoice = null; if (c === this.pendingChoice) this.pendingChoice = null;
+    p.send({ t: 'schoice', q: `Haruka : « ${c.title} est terminée. Que veux-tu en plus pour ta peine ? »`, o: [
+      { k: 1, n: `La bourse : +${c.gm} or`, d: 'Pour la forge et la boutique' },
+      { k: 2, n: `L'entraînement : +${c.mxp} XP`, d: 'Pour monter de niveau plus vite' },
+      { k: 3, n: 'Les fournitures', d: '+2 trousses de secours, +1 adrénaline, +1 plaque' },
+    ] });
+  }
+
+  takeChoice(p, k) {
+    const c = p.choiceOpen;
+    if (!c) return;
+    p.choiceOpen = null;
+    k = k | 0;
+    if (k === 1) { p.story.gold = (p.story.gold | 0) + c.gm; p.send({ t: 'note', m: `Tu prends la bourse : +${c.gm} or` }); }
+    else if (k === 2) { p.gainStoryXp(c.mxp); p.send({ t: 'note', m: `Tu t'entraînes : +${c.mxp} XP` }); }
+    else if (k === 3) {
+      p.potions = Math.min(MARKET_MAX, (p.potions | 0) + 2); p.adren = Math.min(MARKET_MAX, (p.adren | 0) + 1); p.plates = Math.min(MARKET_MAX, (p.plates | 0) + 1);
+      p.meDirty = true; p.send({ t: 'note', m: 'Tu prends les fournitures : +2 trousses, +1 adrénaline, +1 plaque' });
+    } else { p.choiceOpen = c; return; }
+    p.dirty = true; p.urgent = true;
+    this.sendStory(p);
+  }
+
+  setDifficulty(p, d) {
+    d = Math.max(0, Math.min(2, d | 0));
+    p.story.diff = d;
+    try { p.save(); } catch (e) { /* ignore */ }
+    p.send({ t: 'note', m: `Difficulté : ${['Facile', 'Normal', 'Difficile'][d]} (les prochains ennemis seront ${['plus faibles', 'normaux', 'plus forts'][d]})` });
+    this.sendStory(p);
+  }
+
+  /** Hache : la Peau de pierre (niveau 1) réduit les dégâts subis de 8 %. */
+  applyDamage(src, tgt, dmg, crit, o, att) {
+    if (tgt.isPlayer === true && tgt.story && tgt.story.wpn === 'axe' && (tgt.story.wt | 0) >= 1) dmg = Math.max(1, Math.round(dmg * 0.92));
+    if (tgt.isPlayer === true && tgt.riding && tgt.rideKind === 'golem') dmg = Math.max(1, Math.round(dmg * (1 - MOUNTS.golem.dr)));
+    return super.applyDamage(src, tgt, dmg, crit, o, att);
+  }
+
+  // ---- Boutique de Yuki : objets utilitaires (touches de l'arène : trousse, adrénaline, blindage, ration) ----
+  marketList(p) { return MARKET.map((it, i) => ({ k: i + 1, id: it.id, n: it.n, pr: it.pr, d: it.d, have: it.mount ? ((p.story.mo || []).includes(it.mount) ? 1 : 0) : (p[it.col] | 0), max: it.mount ? 1 : MARKET_MAX })); }
+  sendMarket(p) { p.send({ t: 'sshop', kind: 'shop', gold: p.story.gold | 0, x: 7350, y: 2360, l: this.marketList(p) }); }
+  marketBuy(p, id) {
+    const n = this.npc('yuki'), it = MARKET.find((m) => m.id === id);
+    if (!p.alive || !n || !it || hyp(p.x - n.x, p.y - n.y) > 700) return;
+    if (it.mount) {
+      const S = p.story; S.mo = S.mo || [];
+      if (S.mo.includes(it.mount)) { p.send({ t: 'note', m: 'Tu possèdes déjà cette monture.' }); return; }
+      if ((S.gold | 0) < it.pr) { p.send({ t: 'note', m: "Pas assez d'or." }); return; }
+      S.gold -= it.pr; S.mo.push(it.mount); S.mk = it.mount; p.dirty = true; p.urgent = true;
+      p.send({ t: 'note', m: `Monture achetée : ${MOUNTS[it.mount].n} (-${it.pr} or). Touche N pour monter, touche U pour changer de monture.` });
+      this.sendStory(p); this.sendMarket(p);
+      return;
+    }
+    if ((p[it.col] | 0) >= MARKET_MAX) { p.send({ t: 'note', m: `Tu portes déjà ${MARKET_MAX} « ${it.n} ».` }); return; }
+    if ((p.story.gold | 0) < it.pr) { p.send({ t: 'note', m: "Pas assez d'or." }); return; }
+    p.story.gold -= it.pr; p[it.col] = (p[it.col] | 0) + 1; p.dirty = true; p.meDirty = true; p.urgent = true;
+    p.send({ t: 'note', m: `Acheté : ${it.n} (-${it.pr} or)` });
+    this.sendStory(p); this.sendMarket(p);
+  }
+
+  /** Trousse de secours (touche de soin) : soigne 40 % des PV. */
+  usePotion(p) {
+    if (!p.alive || p.potCd > 0) return;
+    if ((p.potions | 0) <= 0) return p.send({ t: 'note', m: "Plus de trousse de secours ! Achètes-en à la boutique de Yuki." });
+    if (p.hp >= p.maxHp) return;
+    p.potions--; p.potCd = R.POTION.cd;
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * R.POTION.pct);
+    p.meDirty = true; p.dirty = true;
+    this.emit({ e: 'heal', id: p.id, x: p.x, y: p.y });
+  }
+
+  /** Objets de la boutique : adrénaline, blindage, ration (aucun niveau minimum en histoire). */
+  useConsumable(p, id) {
+    const c = R.CONSUMABLES[id];
+    if (!c || !p.alive || id === 'drink' || (p.consCd[id] || 0) > 0) return;
+    if ((p[c.col] | 0) <= 0) return p.send({ t: 'note', m: `Plus de « ${c.name} » ! Achètes-en à la boutique de Yuki.` });
+    if (id === 'ration' && p.hp >= p.maxHp) return;
+    p[c.col]--; p.consCd[id] = c.cd;
+    if (id === 'adren') { p.rageT = c.dur; p.rageAtk = c.atk; this.emit({ e: 'sk', k: 'rage', id: p.id, x: p.x, y: p.y, a: p.aim, r: 90 }); }
+    else if (id === 'plate') { p.shield = p.maxHp * c.pct; p.shieldT = c.dur; this.emit({ e: 'sk', k: 'barrier', id: p.id, x: p.x, y: p.y, a: p.aim, r: 70 }); }
+    else if (id === 'ration') { p.regenT = c.dur; p.regenPct = c.regen; this.emit({ e: 'heal', id: p.id, x: p.x, y: p.y }); }
+    p.meDirty = true; p.dirty = true;
+  }
+
+  shopBuy(p, tier) {
+    const n = this.npc('tetsu');
+    tier = Number(tier) | 0;
+    if (!p.alive || !n || hyp(p.x - n.x, p.y - n.y) > 700 || tier < 1 || tier > 3) return;
+    const S = p.story, it = this.shopList(p).find((w) => w.k === tier);
+    if (!it || it.own) return;
+    if (it.lock) { p.send({ t: 'note', m: "Achète d'abord l'amélioration précédente." }); return; }
+    if ((S.gold | 0) < it.pr) { p.send({ t: 'note', m: "Pas assez d'or pour cette amélioration." }); return; }
+    S.gold -= it.pr; S.wt = tier; p.dirty = true; p.urgent = true;
+    p.send({ t: 'note', m: `Arme améliorée : ${it.n}  (+${it.mu} % de dégâts, -${it.pr} or)` });
+    this.sendStory(p); this.sendShop(p);
+  }
+
+  /** Portes des immeubles : marcher dessus fait entrer (forge, guilde) ; la porte de la salle fait ressortir. */
+  /** Monture : le Kitsune apprivoisé (quête de Daigo). Touche de monture : monter / descendre. */
+  ownedMounts(p) { const o = (p.story.mount | 0) ? ['kitsune'] : []; return o.concat(p.story.mo || []); }
+  curMount(p) { const o = this.ownedMounts(p); return o.includes(p.story.mk) ? p.story.mk : (o[0] || 'kitsune'); }
+  /** Change de monture (touche U) : passe à la suivante que tu possèdes. */
+  cycleMount(p) {
+    const o = this.ownedMounts(p);
+    if (!p.alive || o.length < 2) { if (p.alive) p.send({ t: 'note', m: 'Tu n\'as qu\'une seule monture.' }); return; }
+    p.story.mk = o[(o.indexOf(this.curMount(p)) + 1) % o.length];
+    if (p.riding) p.rideKind = p.story.mk;
+    p.dirty = true;
+    p.send({ t: 'note', m: `Monture choisie : ${MOUNTS[p.story.mk].n}` });
+  }
+
+  toggleMount(p) {
+    if (!p.alive || this.ownedMounts(p).length === 0) { if (p.alive) p.send({ t: 'note', m: "Tu n'as pas de monture : vaincs le Kitsune (quête de Daigo) ou achète-en une chez Yuki." }); return; }
+    if (p.climb || p.air || p.sdT > 0) return;
+    if (p.x > 6500) { p.send({ t: 'note', m: 'Pas de monture à l\'intérieur des bâtiments.' }); return; }
+    p.riding = !p.riding;
+    const mk = this.curMount(p);
+    p.rideKind = mk;
+    p.send({ t: 'note', m: p.riding ? `Tu montes : ${MOUNTS[mk].n} (+${Math.round((MOUNTS[mk].sp - 1) * 100)} % de vitesse).` : 'Tu descends de ta monture.' });
+    this.emit({ e: 'tp', x: p.x, y: p.y, id: p.id });
+  }
+
+  /** Coffres secrets, sanctuaires, voyage rapide. */
+  secrets(p) {
+    const S = p.story; S.chests = S.chests || []; S.fts = S.fts || [];
+    if (!p.alive || p.x > 6500) return;
+    for (const c of CHESTS) {
+      if (S.chests.includes(c.id) || hyp(p.x - c.x, p.y - c.y) > 110) continue;
+      S.chests.push(c.id);
+      const gold = Math.round((120 + Math.random() * 180) * (1 + (S.stage - 1) * 0.6)), xp = Math.round((30 + Math.random() * 30) * (1 + (S.stage - 1) * 0.5));
+      S.gold = (S.gold | 0) + gold;
+      let extra = '';
+      if (Math.random() < 0.5) { p.potions = Math.min(MARKET_MAX, (p.potions | 0) + 1); extra = ' + 1 trousse de secours'; p.meDirty = true; }
+      p.gainStoryXp(xp); p.dirty = true; p.urgent = true;
+      this.emit({ e: 'heal', id: p.id, x: p.x, y: p.y });
+      p.send({ t: 'note', m: `Coffre secret ouvert ! +${gold} or, +${xp} XP${extra}  (${S.chests.length}/${CHESTS.length})` });
+      this.sendStory(p);
+    }
+    for (const s of SHRINES) {
+      if (S.fts.includes(s.id) || hyp(p.x - s.x, p.y - s.y) > 160) continue;
+      S.fts.push(s.id); p.dirty = true; p.urgent = true;
+      p.send({ t: 'note', m: `Sanctuaire activé : ${s.n}. Ouvre la carte (P) puis choisis-le (touches 1-9) pour t'y rendre.` });
+      this.sendStory(p);
+    }
+  }
+
+  fastTravel(p, i) {
+    const S = p.story; i = i | 0;
+    const sh = SHRINES[i];
+    if (!p.alive || !sh || !(S.fts || []).includes(sh.id)) return;
+    if (this.q.state === 'active' || this.monsters.size > 0 || p.x > 6500 || p.climb || p.air) { p.send({ t: 'note', m: 'Impossible de voyager pendant un combat ou à l\'intérieur.' }); return; }
+    p.riding = false; p.x = sh.x + 60; p.y = sh.y; p.doorCd = 1.6;
+    this.emit({ e: 'tp', x: p.x, y: p.y, id: p.id });
+    p.send({ t: 'note', m: `Voyage rapide : ${sh.n}` });
+    p.dirty = true;
+  }
+
+  doors(p, dt) {
+    if (p.riding && (!p.alive || p.x > 6500)) p.riding = false;
+    p.doorCd = Math.max(0, (p.doorCd || 0) - dt);
+    if (p.doorCd > 0 || !p.alive || p.climb || p.air) return;
+    for (const d of City.DOORS) {
+      if (hyp(p.x - d.x, p.y - d.y) < 110) {
+        const r = City.ROOMS[d.id]; p.x = r.inn.x; p.y = r.inn.y; p.doorCd = 1.6; p.send({ t: 'note', m: r.name });
+        this.emit({ e: 'tp', x: p.x, y: p.y, id: p.id });
+        return;
+      }
+    }
+    for (const d of City.DOORS) {
+      const r = City.ROOMS[d.id];
+      if (hyp(p.x - r.exit.x, p.y - r.exit.y) < 100) { p.x = d.back.x; p.y = d.back.y; p.doorCd = 1.6; this.emit({ e: 'tp', x: p.x, y: p.y, id: p.id }); return; }
+    }
+  }
+
+  tick(dt) {
+    // ralenti des ennemis (esquive parfaite / ultime)
+    if (this.slowT > 0) { this.slowT -= dt; this.monsterTimeScale = R.STORY.slowFactor; } else this.monsterTimeScale = 1;
+    for (const q of this.players.values()) {
+      if (q.talkT > 0) { q.talkT -= dt; q.invuln = Math.max(q.invuln || 0, 0.3); this.monsterTimeScale = 0; }
+    }
+    for (const p of this.players.values()) {
+      p.mCd = Math.max(0, (p.mCd || 0) - dt);
+      p.sdCd = Math.max(0, (p.sdCd || 0) - dt);
+      this.doors(p, dt);
+      this.secrets(p);
+      if (p.climb) { p.input.mx = 0; p.input.my = 0; }
+      if (p.pdT > 0) p.pdT -= dt;
+      if (p.mBuf && p.mCd <= 0 && p.alive) this.melee(p, p.mBuf === 'h');
+      if (p.ultT > 0) { p.ultT -= dt; if (p.ultT <= 0 && p.alive) this.ultimateHit(p); }
+    }
+    this.updatePhases(dt);
+    super.tick(dt);
+    this.updateMission(dt);
+    this.sendT = (this.sendT || 0) - dt;
+    if (this.sendT <= 0) { this.sendT = 1.0; for (const q of this.players.values()) { this.sendStory(q); this.trackSave(q); } }
+  }
+
+  /** Retient la position et la mission en cours pour la sauvegarde (enregistrées par l'enregistrement automatique). */
+  trackSave(p) {
+    const S = p.story;
+    if (!S.cls) return;
+    if (p.alive && (p.h || 0) < 1) {   // jamais la position d'un toit : on reprendrait dans la maison
+      const pos = { x: Math.round(p.x), y: Math.round(p.y) };
+      if (!S.pos || Math.hypot(S.pos.x - pos.x, S.pos.y - pos.y) > 120) { S.pos = pos; p.dirty = true; }
+    }
+    const qs = this.q.state === 'active' ? { mi: S.mi | 0, state: 'active', gi: this.q.gi | 0, ...(this.side ? { sq: this.side.id } : {}) } : null;
+    if (JSON.stringify(S.qs || null) !== JSON.stringify(qs)) { S.qs = qs; p.dirty = true; p.urgent = true; }
+  }
+
+  /** Données en plus dans l'instantané : jauge d'ultime, contre-attaque, combo. */
+  decorateSnap(p, snap) {
+    snap.you.ult = Math.floor(p.ult || 0);
+    snap.you.pd = p.pdT > 0 ? Math.round(p.pdT * 10) / 10 : 0;
+    snap.you.ms = p.mStep;
+    snap.you.sl = this.slowT > 0 ? 1 : 0;
+    snap.you.sd = Math.round((p.sdCd || 0) * 10) / 10;
+  }
+}
+
+module.exports = { StoryWorld };

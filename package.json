@@ -1,0 +1,17 @@
+{
+  "name": "eternal-arena",
+  "version": "0.1.0",
+  "description": "Eternal Arena - RPG d'arène multijoueur en ligne (serveur Node.js + client navigateur)",
+  "main": "server/index.js",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings server/restore.js && node --no-warnings server/index.js",
+    "test": "node --no-warnings tests/rewards.test.js && node --no-warnings tests/skill.test.js && node --no-warnings tests/class.test.js && node --no-warnings tests/quest.test.js && node --no-warnings tests/cloud.test.js && node --no-warnings tests/keys.test.js && node --no-warnings tests/persist.test.js && node --no-warnings tests/e2e.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
