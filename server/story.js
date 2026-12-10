@@ -312,6 +312,7 @@ class StoryWorld extends World {
     const sq0 = S.qs && S.qs.sq ? City.SIDE_QUESTS.find((q) => q.id === S.qs.sq) : null;
     if (sq0 && S.qs.state === 'active' && !(S.sqd || []).includes(sq0.id)) {
       this.side = sq0;
+      S.sqa = sq0.id;
       this.q = { state: 'active', gi: Math.min(S.qs.gi | 0, sq0.groups.length - 1), spawned: false, ids: new Set(), total: 0 };
     } else if (S.qs && S.qs.state === 'active' && !S.qs.sq && S.qs.mi === (S.mi | 0) && this.mission()) {
       this.q = { state: 'active', gi: Math.min(S.qs.gi | 0, this.mission().groups.length - 1), spawned: false, ids: new Set(), total: 0 };
@@ -417,10 +418,72 @@ class StoryWorld extends World {
   /** Mission en cours de traitement : la quête annexe active, sinon la mission principale. */
   cur() { return this.side || this.mission(); }
 
-  /** Quête annexe proposée par ce personnage (pas encore faite, mission principale assez avancée). */
-  availSide(id) {
+  /** Contrats ouverts au tableau de la guilde : débloqués par l'histoire et pas encore faits. */
+  contracts() {
     const S = this.owner.story;
-    return City.SIDE_QUESTS.find((q) => (q.giver === id || id === 'hayato') && ((S.stage - 1) * 3 + (S.mi | 0)) >= q.req && !(S.sqd || []).includes(q.id)) || null;
+    return City.SIDE_QUESTS.filter((q) => ((S.stage - 1) * 3 + (S.mi | 0)) >= q.req && !(S.sqd || []).includes(q.id));
+  }
+
+  /** Le contrat pris à la guilde (un seul à la fois), ou null. */
+  accepted() {
+    const S = this.owner.story;
+    return S.sqa ? City.SIDE_QUESTS.find((q) => q.id === S.sqa && !(S.sqd || []).includes(q.id)) || null : null;
+  }
+
+  /** Quête annexe que ce personnage peut lancer : seulement le contrat pris à la guilde, chez celui qui l'a demandé. */
+  availSide(id) {
+    const a = this.accepted();
+    return a && a.giver === id ? a : null;
+  }
+
+  /** Remplit {t} {g} {r} {n} dans un texte de la guilde. */
+  gtext(key, q, extra = {}) {
+    const g = q ? this.npc(q.giver) || {} : {};
+    return String(City.TEXT.GUILD[key] || '').replace(/\{t\}/g, q ? q.title : '').replace(/\{g\}/g, g.name || '').replace(/\{r\}/g, (g.role || '').toLowerCase()).replace(/\{n\}/g, extra.n || '');
+  }
+
+  /** Hayato, maître de la guilde : tableau des contrats (un seul à la fois), ou contrat en cours à garder ou rendre. */
+  guild(p) {
+    if (this.multi && p !== this.owner) { p.send({ t: 'note', m: this.gtext('leaderOnly', null, { n: this.owner.name }) }); return; }
+    p.choiceOpen = null;
+    const a = this.accepted();
+    if (a) {
+      this.dlg(p, 'hayato', [['hayato', this.gtext('busy', a)]]);
+      p.pendChoice = { kind: 'guildbusy', id: a.id, q: this.gtext('busyQ', a), o: [
+        { k: 1, n: this.gtext('keep', a), d: this.gtext('keepD', a) },
+        { k: 2, n: this.gtext('drop', a), d: this.gtext('dropD', a) },
+      ] };
+      return;
+    }
+    const list = this.contracts().slice(0, 6);
+    if (!list.length) {
+      const c = City.CHAT.hayato;
+      const l = (this.mission() ? c.wait : c.done) || c.wait;
+      this.dlg(p, 'hayato', [['hayato', l[Math.floor(Math.random() * l.length)]]]);
+      return;
+    }
+    const S = p.story;
+    this.dlg(p, 'hayato', [['hayato', City.TEXT.GUILD.hello]]);
+    const o = list.map((q, i) => {
+      const g = this.npc(q.giver) || {};
+      return { k: i + 1, n: `${q.title}  -  ${g.name || ''}`, d: `${q.obj}  (+${Math.floor(q.xp * (1 + (S.stage - 1) * 0.5))} XP, +${q.tp | 0} point${(q.tp | 0) > 1 ? 's' : ''})` };
+    });
+    o.push({ k: list.length + 1, n: City.TEXT.GUILD.later, d: City.TEXT.GUILD.laterD });
+    p.pendChoice = { kind: 'guild', ids: list.map((q) => q.id), q: City.TEXT.GUILD.board, o };
+  }
+
+  /** Rend le contrat en cours (il retourne au tableau). */
+  dropContract(p) {
+    const a = this.accepted();
+    if (!a) return;
+    if (this.side && this.side.id === a.id) {   // combat en cours : on l'arrête
+      for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
+      this.side = null; this.boss = null;
+      this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
+    }
+    for (const q of (this.multi ? this.players.values() : [p])) { q.story.sqa = ''; q.dirty = true; }
+    this.dlg(p, 'hayato', [['hayato', City.TEXT.GUILD.dropped]]);
+    this.sendStoryAll();
   }
 
   npc(id) { return City.NPCS.find((n) => n.id === id); }
@@ -429,15 +492,17 @@ class StoryWorld extends World {
     const S = p.story;
     const M = this.cur();
     let qt = '', qo = '', qx = 0, qy = 0, qr = 0, qn = '';
-    const sqn = City.SIDE_QUESTS.filter((q) => ((S.stage - 1) * 3 + (S.mi | 0)) >= q.req && !(S.sqd || []).includes(q.id)).map((q) => q.giver);
+    // marqueur « ! » : le personnage qui attend le contrat pris, sinon la guilde s'il y a des contrats ouverts
+    const acc = this.accepted();
+    const sqn = acc ? (this.side ? [] : [acc.giver]) : (this.contracts().length ? ['hayato'] : []);
     // journal des quêtes annexes : état, donneur, lieu et récompenses
-    if (sqn.length) sqn.push('hayato');
     const sq = City.SIDE_QUESTS.map((q) => {
       const g = this.npc(q.giver) || {};
       const done = (S.sqd || []).includes(q.id);
       const act = !!(this.side && this.side.id === q.id);
-      const st = done ? 'done' : act ? 'active' : (((S.stage - 1) * 3 + (S.mi | 0)) >= q.req ? 'avail' : 'locked');
-      return { id: q.id, t: q.title, g: g.name || '', r: g.role || '', x: g.x | 0, y: g.y | 0, s: st, req: q.req, xp: Math.floor(q.xp * 1.0 * (1 + (S.stage - 1) * 0.5)), tp: q.tp | 0, o: q.obj || '' };
+      const st = done ? 'done' : act ? 'active' : (acc && acc.id === q.id) ? 'taken' : (((S.stage - 1) * 3 + (S.mi | 0)) >= q.req ? 'avail' : 'locked');
+      const at = st === 'avail' ? this.npc('hayato') || g : g;   // un contrat ouvert se prend à la guilde
+      return { id: q.id, t: q.title, g: g.name || '', r: g.role || '', x: at.x | 0, y: at.y | 0, s: st, req: q.req, xp: Math.floor(q.xp * 1.0 * (1 + (S.stage - 1) * 0.5)), tp: q.tp | 0, o: q.obj || '' };
     });
     if (M) {
       qt = (this.side ? 'Annexe : ' : '') + M.title;
@@ -493,17 +558,12 @@ class StoryWorld extends World {
     if (n.id === 'yuki') { this.dlg(p, 'yuki', [['yuki', City.TEXT.SHOP_HELLO.yuki]]); this.sendMarket(p); return; }
     if (n.id === 'tetsu') { this.dlg(p, 'tetsu', [['tetsu', City.TEXT.SHOP_HELLO.tetsu]]); this.sendShop(p); return; }
     const M = this.mission();
+    if (n.id === 'hayato') { this.guild(p); return; }
     if (this.multi && p !== this.owner && ((M && this.q.state === 'idle' && M.giver === n.id) || (!M && n.id === 'lina') || (this.q.state === 'idle' && this.availSide(n.id)))) {
       p.send({ t: 'note', m: `Seul le chef du groupe (${this.owner.name}) peut lancer les missions.` });
       return;
     }
-    if (M && this.q.state === 'idle' && M.giver === n.id) {
-      this.dlgAll(p, n.id, M.intro);
-      this.q = { state: 'active', gi: 0, spawned: false, ids: new Set(), total: 0 };
-      this.sendStory(p);
-      return;
-    }
-    if (this.q.state === 'idle') {   // quête annexe proposée par ce personnage ?
+    if (this.q.state === 'idle') {   // le contrat pris à la guilde : c'est ce personnage qui l'a demandé
       const sq = this.availSide(n.id);
       if (sq) {
         this.side = sq;
@@ -513,11 +573,21 @@ class StoryWorld extends World {
         return;
       }
     }
+    if (M && this.q.state === 'idle' && M.giver === n.id) {
+      this.dlgAll(p, n.id, M.intro);
+      this.q = { state: 'active', gi: 0, spawned: false, ids: new Set(), total: 0 };
+      this.sendStory(p);
+      return;
+    }
     if (!M && n.id === 'lina') {   // chapitre terminé : nouveau contrat plus dur
       this.dlgAll(p, 'lina', City.nextStageLines(p.story.stage));
       { const ns = p.story.stage + 1; for (const q of (this.multi ? this.players.values() : [p])) { q.story.stage = ns; q.story.mi = 0; q.dirty = true; } }
       this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
       this.sendStory(p);
+      return;
+    }
+    if (!this.accepted() && this.contracts().some((q) => q.giver === n.id)) {   // il a une demande au tableau de la guilde
+      this.dlg(p, n.id, [[n.id, City.TEXT.GUILD.hint]]);
       return;
     }
     const c = City.CHAT[n.id] || City.CHAT.lina;
@@ -574,6 +644,7 @@ class StoryWorld extends World {
       this.emit({ e: 'victory', x: p.x, y: p.y });
       this.dlg(p, Q.giver, Q.outro, Q.cine ? { cine: 1 } : {});
       S.sqd = [...(S.sqd || []), Q.id];
+      S.sqa = '';
       if (Q.id === 'q_kitsune') { S.mount = 1; p.send({ t: 'note', m: 'Le Kitsune te reconnaît : tu peux maintenant le chevaucher ! (touche de monture)' }); }
       p.dirty = true; p.urgent = true;
       try { p.save(); } catch (e) { console.error(e); }
@@ -865,7 +936,7 @@ class StoryWorld extends World {
   resetStory(p) {
     if (!p) return;
     p.story.tree = {};
-    p.story.bonusTp = 0; p.story.gold = 0; p.story.wt = 0; p.story.mount = 0; p.story.mo = []; p.story.mk = ''; p.story.chests = []; p.story.fts = []; p.riding = false; p.story.lvl = 1; p.story.xp = 0; p.story.stage = 1; p.story.mi = 0; p.story.cls = ''; p.story.wpn = 'dagger'; p.story.pos = null; p.story.qs = null; p.story.sqd = []; this.side = null;
+    p.story.bonusTp = 0; p.story.gold = 0; p.story.wt = 0; p.story.mount = 0; p.story.mo = []; p.story.mk = ''; p.story.chests = []; p.story.fts = []; p.riding = false; p.story.lvl = 1; p.story.xp = 0; p.story.stage = 1; p.story.mi = 0; p.story.cls = ''; p.story.wpn = 'dagger'; p.story.pos = null; p.story.qs = null; p.story.sqd = []; p.story.sqa = ''; this.side = null;
     p.mStep = -1; p.mBuf = null; p.ult = 0; p.talkT = 0;
     for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
     this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
@@ -1068,8 +1139,9 @@ class StoryWorld extends World {
   /** Après la mission : Haruka te laisse choisir ta récompense bonus (envoyée quand le dialogue est fini). */
   offerChoice(p) {
     const c = p.pendChoice || this.pendingChoice;
-    if (!c || p.choiceOpen) return;
+    if (!c || (p.choiceOpen && !p.choiceOpen.kind)) return;
     p.choiceOpen = c; p.pendChoice = null; if (c === this.pendingChoice) this.pendingChoice = null;
+    if (c.kind) { p.send({ t: 'schoice', q: c.q, o: c.o }); return; }   // tableau de la guilde
     p.send({ t: 'schoice', q: `Haruka : « ${c.title} est terminée. Que veux-tu en plus pour ta peine ? »`, o: [
       { k: 1, n: `La bourse : +${c.gm} or`, d: 'Pour la forge et la boutique' },
       { k: 2, n: `L'entraînement : +${c.mxp} XP`, d: 'Pour monter de niveau plus vite' },
@@ -1082,6 +1154,16 @@ class StoryWorld extends World {
     if (!c) return;
     p.choiceOpen = null;
     k = k | 0;
+    if (c.kind === 'guild') {   // contrat choisi au tableau
+      const q = City.SIDE_QUESTS.find((x) => x.id === c.ids[k - 1]);
+      if (q && !this.accepted() && this.contracts().includes(q)) {
+        for (const x of (this.multi ? this.players.values() : [p])) { x.story.sqa = q.id; x.dirty = true; }
+        this.dlg(p, 'hayato', [['hayato', this.gtext('accepted', q)]]);
+        this.sendStoryAll();
+      }
+      return;
+    }
+    if (c.kind === 'guildbusy') { if (k === 2) this.dropContract(p); return; }
     if (k === 1) { p.story.gold = (p.story.gold | 0) + c.gm; p.send({ t: 'note', m: `Tu prends la bourse : +${c.gm} or` }); }
     else if (k === 2) { p.gainStoryXp(c.mxp); p.send({ t: 'note', m: `Tu t'entraînes : +${c.mxp} XP` }); }
     else if (k === 3) {

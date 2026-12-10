@@ -386,8 +386,8 @@ const CHAT = {
   yuki: { wait: ["Un client mort ne revient jamais acheter. Alors prends une trousse de plus, pour me faire plaisir."] },
   tetsu: { wait: ["Une lame, c'est comme un serment : ça s'entretient, ou ça ne vaut rien.", "Ton arme... je n'ai jamais vu un acier pareil. Je l'améliorerai quand même. Question d'orgueil."] },
   hayato: {
-    wait: ["Aucun contrat à ton niveau pour l'instant. Avance dans ton histoire, la guilde suivra.", "La guilde de Shirogane consigne chaque contrat. Même ceux que le sanctuaire nous demande d'oublier."],
-    done: ["Tous tes contrats sont remplis. La guilde t'en confiera d'autres après ta prochaine mission."],
+    wait: ["Aucun contrat ouvert pour toi en ce moment. Avance dans ton histoire : de nouvelles demandes arrivent à la guilde après chaque mission.", "La guilde de Shirogane consigne chaque contrat. Même ceux que le sanctuaire nous demande d'oublier."],
+    done: ["Aucun contrat ouvert pour toi en ce moment. Reviens après ta prochaine mission."],
   },
   akira: {
     wait: ["Les nouvelles, c'est comme le poisson : ça se vend frais.", "Les petits immeubles ont des toits plats. On y voit toute la ville, et on y entend tout."],
@@ -406,6 +406,24 @@ const CHAT = {
     wait: ["Le temple est ancien. Chaque pierre se souvient d'un chasseur.", "Les ombres craignent le chant du temple. Mais l'invocateur l'a fait taire."],
     done: ["Une syllabe sur un mur. C'est peu. Et c'est déjà trop pour ceux qui l'ont effacée."],
   },
+};
+
+// Guilde de Shirogane : c'est là qu'on prend les contrats (quêtes secondaires), un seul à la fois.
+// {t} = titre du contrat, {g} = personnage qui l'a demandé, {r} = son rôle, {n} = nom du chef de groupe.
+const GUILD = {
+  hello: "Bienvenue à la guilde de Shirogane. Voici les contrats ouverts. Un seul à la fois : la guilde n'aime pas les chasseurs qui s'éparpillent.",
+  board: 'Tableau des contrats : lequel prends-tu ?',
+  later: 'Plus tard', laterD: 'Tu reviendras quand tu voudras',
+  accepted: "Contrat signé : « {t} ». Va voir {g}, {r}. Reviens me voir quand ce sera fait, ou si tu veux le rendre.",
+  busy: "Tu as déjà un contrat : « {t} ». Termine-le avant d'en prendre un autre. Ou rends-le, si tu n'en veux plus.",
+  busyQ: 'Ton contrat en cours : « {t} »',
+  keep: 'Garder ce contrat', keepD: 'Va voir {g} pour le commencer, ou continue-le',
+  drop: 'Rendre ce contrat', dropD: 'Il retourne au tableau : tu pourras le reprendre plus tard',
+  dropped: "Contrat rendu. Il retourne au tableau. Ça arrive aux meilleurs.",
+  hint: "J'ai déposé une demande à la guilde de Shirogane. Si tu as un moment, va voir Hayato.",
+  waiting: "Tu as signé mon contrat à la guilde ? Alors je t'écoute. Ou plutôt : écoute-moi.",
+  leaderOnly: 'Seul le chef du groupe ({n}) peut prendre ou rendre les contrats de la guilde.',
+  journal: 'À prendre à la guilde de Shirogane (Hayato)',
 };
 
 // Accueil des marchands (avant d'ouvrir la boutique ou la forge)
@@ -428,4 +446,4 @@ const TAUNTS = {
   s_kitsune: ["Le Kitsune hurle... et dans ce cri, tu crois entendre ton nom."],
 };
 
-module.exports = { OPENING, CHAPTER1, CHAPTER2, REPLAY, NEXT_STAGE, CHAPTER_DONE, SIDE, CHAT, SHOP_HELLO, WHISPERS, TAUNTS };
+module.exports = { OPENING, CHAPTER1, CHAPTER2, REPLAY, NEXT_STAGE, CHAPTER_DONE, SIDE, CHAT, GUILD, SHOP_HELLO, WHISPERS, TAUNTS };

@@ -177,7 +177,8 @@ class Player {
       qs: so.qs && so.qs.state === 'active' ? { mi: so.qs.mi | 0, state: 'active', gi: Math.max(0, so.qs.gi | 0), ...(typeof so.qs.sq === 'string' ? { sq: so.qs.sq.slice(0, 20) } : {}) } : null,
       gold: Math.max(0, Math.min(9999999, so.gold | 0)), wt: Math.max(0, Math.min(3, so.wt | 0)), mount: so.mount ? 1 : 0, mo: Array.isArray(so.mo) ? so.mo.filter((x) => x === 'wolf' || x === 'golem') : [], mk: ['kitsune', 'wolf', 'golem'].includes(so.mk) ? so.mk : '', chests: Array.isArray(so.chests) ? so.chests.filter((x) => typeof x === 'string').slice(0, 40).map((x) => x.slice(0, 8)) : [], fts: Array.isArray(so.fts) ? so.fts.filter((x) => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 8)) : [], diff: Math.max(0, Math.min(2, so.diff == null ? 1 : so.diff | 0)),
       bonusTp: Math.max(0, Math.min(60, so.bonusTp | 0)),   // points de progression gagnés avec les quêtes annexes
-      sqd: Array.isArray(so.sqd) ? so.sqd.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 20)) : [],   // quêtes annexes terminées   // mission en cours (groupe d'ennemis atteint)
+      sqd: Array.isArray(so.sqd) ? so.sqd.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 20)) : [],   // quêtes annexes terminées
+      sqa: typeof so.sqa === 'string' ? so.sqa.slice(0, 20) : '',   // contrat pris à la guilde (un seul à la fois)   // mission en cours (groupe d'ennemis atteint)
     };
     this.story.tree = ST.sanitize(so.tree, this.story.lvl, this.story.bonusTp);   // arbre de progression de l'histoire (rangs par nœud)
   }
