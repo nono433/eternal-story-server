@@ -412,7 +412,7 @@ class StoryWorld extends World {
     if (process.env.EA_DEBUG) console.log('PROPS kept', n, 'of', list.length);
   }
 
-  mission() { return City.MISSIONS[this.owner.story.mi | 0] || null; }
+  mission() { return City.missionsFor(this.owner.story.stage | 0)[this.owner.story.mi | 0] || null; }
 
   /** Mission en cours de traitement : la quête annexe active, sinon la mission principale. */
   cur() { return this.side || this.mission(); }
@@ -440,9 +440,9 @@ class StoryWorld extends World {
       return { id: q.id, t: q.title, g: g.name || '', r: g.role || '', x: g.x | 0, y: g.y | 0, s: st, req: q.req, xp: Math.floor(q.xp * 1.0 * (1 + (S.stage - 1) * 0.5)), tp: q.tp | 0, o: q.obj || '' };
     });
     if (M) {
-      qt = (this.side ? 'Annexe : ' : '') + (S.stage >= 2 && M.id === 'm3' ? M.title.replace(/Kurogane/g, 'Raiden') : M.title);
+      qt = (this.side ? 'Annexe : ' : '') + M.title;
       if (this.q.state === 'active') {
-        qo = `${S.stage >= 2 && M.id === 'm3' ? M.obj.replace(/Kurogane/g, 'Raiden') : M.obj}  (${this.monsters.size > 0 ? this.monsters.size + ' ennemis' : 'rejoins la zone'})`;
+        qo = `${M.obj}  (${this.monsters.size > 0 ? this.monsters.size + ' ennemis' : 'rejoins la zone'})`;
         qx = M.where.x; qy = M.where.y; qr = M.where.r;
       } else {
         const g = this.npc(M.giver);
@@ -450,8 +450,7 @@ class StoryWorld extends World {
         qx = g.x; qy = g.y; qr = 160; qn = g.id;
       }
     } else {
-      qt = 'Chapitre 1 terminé';
-      qo = 'Parle à Haruka pour une nouvelle mission';
+      [qt, qo] = City.chapterDone(S.stage);
       const g = this.npc('lina'); qx = g.x; qy = g.y; qr = 160; qn = 'lina';
     }
     p.send({
@@ -491,8 +490,8 @@ class StoryWorld extends World {
     if (!p.alive) return;
     const n = this.npc(npcId);
     if (!n || hyp(p.x - n.x, p.y - n.y) > 420) return;
-    if (n.id === 'yuki') { this.dlg(p, 'yuki', [['yuki', "Bienvenue chez Yuki ! Trousses de secours, adrénaline, blindage... Regarde, chasseur."]]); this.sendMarket(p); return; }
-    if (n.id === 'tetsu') { this.dlg(p, 'tetsu', [['tetsu', "Bienvenue à la forge ! Je peux améliorer ton arme, chasseur : chaque niveau la rend plus mortelle."]]); this.sendShop(p); return; }
+    if (n.id === 'yuki') { this.dlg(p, 'yuki', [['yuki', City.TEXT.SHOP_HELLO.yuki]]); this.sendMarket(p); return; }
+    if (n.id === 'tetsu') { this.dlg(p, 'tetsu', [['tetsu', City.TEXT.SHOP_HELLO.tetsu]]); this.sendShop(p); return; }
     const M = this.mission();
     if (this.multi && p !== this.owner && ((M && this.q.state === 'idle' && M.giver === n.id) || (!M && n.id === 'lina') || (this.q.state === 'idle' && this.availSide(n.id)))) {
       p.send({ t: 'note', m: `Seul le chef du groupe (${this.owner.name}) peut lancer les missions.` });
@@ -515,14 +514,14 @@ class StoryWorld extends World {
       }
     }
     if (!M && n.id === 'lina') {   // chapitre terminé : nouveau contrat plus dur
-      this.dlg(p, 'lina', [['lina', "Une nouvelle mission ? Les Portes d'Ombre se sont rouvertes, et leurs Soldats sont plus forts. Reprends la route, chasseur."]]);
+      this.dlgAll(p, 'lina', City.nextStageLines(p.story.stage));
       { const ns = p.story.stage + 1; for (const q of (this.multi ? this.players.values() : [p])) { q.story.stage = ns; q.story.mi = 0; q.dirty = true; } }
       this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
       this.sendStory(p);
       return;
     }
     const c = City.CHAT[n.id] || City.CHAT.lina;
-    const lines = (!M ? c.done : c.wait) || c.wait;
+    const lines = (!M ? c.done : ((p.story.stage | 0) >= 2 && c.w2) ? c.w2 : c.wait) || c.wait;
     const t = Array.isArray(lines[0]) ? lines[0] : [lines[Math.floor(Math.random() * lines.length)]];
     this.dlg(p, n.id, [[n.id, t[0]]]);
   }
@@ -553,7 +552,7 @@ class StoryWorld extends World {
       }
     }
     this.q.spawned = true;
-    this.emit({ e: 'wave', x: M.where.x, y: M.where.y, n: this.q.gi + 1, boss: isBoss ? 1 : 0 });
+    this.emit({ e: 'wave', x: M.where.x, y: M.where.y, n: this.q.gi + 1, boss: isBoss ? 1 : 0, nm: isBoss && this.boss ? this.boss.d.name : '' });
     if (isBoss && M.bossCine && !this.side) this.dlgAll(p, 'vargas', M.bossCine, { cine: 1 });
     for (const q of (this.multi ? this.players.values() : [p])) q.send({ t: 'note', m: isBoss ? `⚠ ${R.MONSTERS[grp[0][0]].name} !` : `Des ennemis surgissent !` });
     this.sendStoryAll();
@@ -602,7 +601,7 @@ class StoryWorld extends World {
       p.send({ t: 'qdone2', title: M.title, xp: mxp, tp: 0, main: 1, gold: gm });
       if (lv) { this.emit({ e: 'lvl', x: p.x, y: p.y, id: p.id }); }
       this.emit({ e: 'victory', x: p.x, y: p.y });
-      this.dlg(p, 'lina', M.outro, M.id === 'm3' ? { cine: 1, radio: 1 } : { radio: 1 });
+      this.dlg(p, 'lina', M.outro, M.dlgx || (M.id === 'm3' ? { cine: 1, radio: 1 } : { radio: 1 }));
       p.pendChoice = { gm, mxp, title: M.title };
       if (p === o || ((S.mi | 0) === mi0 && (S.stage | 0) === st0)) S.mi = (S.mi | 0) + 1;   // les invités qui étaient au même point avancent avec le chef
       if (M.chapterEnd) { S.clears++; S.best = Math.max(S.best, S.stage); }
@@ -889,12 +888,7 @@ class StoryWorld extends World {
     p.send({ t: 'note', m: `Classe choisie : ${R.STORY_CLASSES[k].name}. Ton arme : ${R.STORY_WEAPONS[p.story.wpn].name}.` });
     this.sendStory(p);
     if (p.story.stage <= 1 && (p.story.mi | 0) === 0 && (p.story.lvl | 0) <= 1) {   // première fois : on explique le contexte
-      this.dlg(p, 'narr', [
-        ['narr', "Village de Yoruzato. Il y a trois nuits, la Porte d'Ombre, le grand torii du nord, s'est ouverte. Des Soldats de l'Ombre en sont sortis et descendent dans les rues.", [0, 500, 24, 0, -2350, 10]],
-        ['narr', "Seuls les Éveillés, des chasseurs dotés d'une arme née de l'ombre, peuvent les combattre. Le sanctuaire des Chasseurs d'ombre tient encore quelques rues, mais ses rangs fondent.", [0, -1200, 7, 0, -2350, 9]],
-        ['narr', "Tu viens de t'éveiller dans une ruelle, sans aucun souvenir. Haruka, gardienne du sanctuaire, t'attend juste devant toi.", [330, 1050, 3.2, 120, 780, 1.7]],
-        ['narr', "Approche-toi du personnage marqué d'un point d'exclamation et appuie sur X pour lui parler. Clic gauche : attaquer. Clic droit : coup puissant. Espace : esquiver."],
-      ], { cine: 1 });
+      this.dlg(p, 'narr', City.TEXT.OPENING, { cine: 1 });
     }
   }
 
@@ -921,8 +915,10 @@ class StoryWorld extends World {
           const dx = p.x - m.x, dy = p.y - m.y, l = hyp(dx, dy) || 1;
           if (l < 380 && p.alive) { this.walkLine(p, p.x + (dx / l) * 220, p.y + (dy / l) * 220); }
         }
-        this.emit({ e: 'phase', id: m.id, x: m.x, y: m.y, n: m.phase + 1, r: 380 });
+        this.emit({ e: 'phase', id: m.id, x: m.x, y: m.y, n: m.phase + 1, r: 380, nm: next.name, bk: m.type });
         for (const p of this.players.values()) p.send({ t: 'note', m: `⚠ ${next.name}` });
+        const taunt = (City.TEXT.TAUNTS[m.type] || [])[m.phase - 1];
+        if (taunt) setTimeout(() => { for (const p of this.players.values()) p.send({ t: 'note', m: taunt }); }, 1800);   // après l'annonce de la phase
       }
     }
   }
@@ -1258,6 +1254,7 @@ class StoryWorld extends World {
       p.sdCd = Math.max(0, (p.sdCd || 0) - dt);
       this.doors(p, dt);
       this.secrets(p);
+      this.whispers(p);
       if (p.climb) { p.input.mx = 0; p.input.my = 0; }
       if (p.pdT > 0) p.pdT -= dt;
       if (p.mBuf && p.mCd <= 0 && p.alive) this.melee(p, p.mBuf === 'h');
@@ -1268,6 +1265,16 @@ class StoryWorld extends World {
     this.updateMission(dt);
     this.sendT = (this.sendT || 0) - dt;
     if (this.sendT <= 0) { this.sendT = 1.0; for (const q of this.players.values()) { this.sendStory(q); this.trackSave(q); } }
+  }
+
+  /** Près de la Porte de l'Ombre, une voix murmure (une fois par étape de l'histoire). */
+  whispers(p) {
+    if (!p.alive || !p.story || hyp(p.x - City.GATE.x, p.y - City.GATE.y) > 1800) return;
+    const key = (p.story.stage | 0) + ':' + (p.story.mi | 0);
+    if (p.whisKey === key) return;
+    p.whisKey = key;
+    const w = City.whisper(p.story.stage | 0, p.story.mi | 0);
+    if (w) p.send({ t: 'note', m: w });
   }
 
   /** Retient la position et la mission en cours pour la sauvegarde (enregistrées par l'enregistrement automatique). */

@@ -276,8 +276,11 @@ function handleGameMessage(conn, m) {
     case 'gtest': if (process.env.EA_TEST && world.mode === 'story') { p.story.gold = 1000; world.sendStory(p); } return;   // test automatique uniquement
     case 'stest': if (process.env.EA_TEST && world.mode === 'story') { p.story.stage = m.stage | 0 || 1; p.story.mi = m.mi | 0; p.story.lvl = m.lvl | 0 || 1; world.sendStory(p, true); } return;   // test automatique uniquement
     case 'mtest': if (process.env.EA_TEST && world.mode === 'story' && require('./rules').MONSTERS[m.k]) { const mm = world.spawnMonster(m.k, m.lvl | 0 || 5, p.x + 150, p.y); mm.target = p; mm.phase = 0; } return;   // test automatique uniquement
+    case 'htest': if (process.env.EA_TEST && world.mode === 'story' && p.alive) { p.hp = p.maxHp; p.dirty = true; p.meDirty = true; } return;   // test automatique uniquement
+    case 'motest': if (process.env.EA_TEST && world.mode === 'story') { p.story.mount = 1; p.story.mo = ['wolf', 'golem']; p.story.mk = m.k || 'kitsune'; if (p.riding) { p.rideKind = p.story.mk; p.dirty = true; } } return;   // test automatique uniquement
     case 'ctest': if (process.env.EA_TEST && world.mode === 'story') { world.pendingChoice = { gm: 150, mxp: 60, title: 'Test' }; world.offerChoice(p); } return;   // test automatique uniquement
     case 'sdash': return world.mode === 'story' ? world.shadowStep(p) : undefined;
+    case 'ktest': if (process.env.EA_TEST && world.mode === 'story') { for (const mm of [...world.monsters.values()]) if (!mm.dead) world.killMonster(mm, p); } return;   // test automatique uniquement : élimine les ennemis présents
     case 'tptest': if (process.env.EA_TEST && world.mode === 'story' && Number.isFinite(m.x) && Number.isFinite(m.y)) { p.x = m.x; p.y = m.y; } return;   // test automatique uniquement
     case 'stree': return world.mode === 'story' && typeof m.id === 'string' ? world.buyTree(p, m.id.slice(0, 8), m.n) : undefined;
     case 'strespec': return world.mode === 'story' ? world.respecTree(p) : undefined;

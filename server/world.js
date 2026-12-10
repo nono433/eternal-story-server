@@ -966,36 +966,47 @@ class World {
     const d = m.windMax;
     const pa = R.parryable(ab) ? 1 : 0;
     if (ab.danger) this.emit({ e: 'danger', x: m.x, y: m.y, id: m.id, d });   // attaque rouge : à esquiver au bon moment
+    const BX = this.bxOf(m);   // le client habille les attaques (boss, élites et ennemis de l'histoire : animations stylées)
     switch (ab.shape) {
-      case 'cone':   this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'cone', x: m.x, y: m.y, a: m.wAng, r: ab.range, arc: ab.arc, d, pa }); break;
-      case 'circle': this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'circle', x: m.x, y: m.y, a: 0, r: ab.radius, d, pa }); break;
-      case 'lunge':  this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'line', x: m.x, y: m.y, a: m.wAng, r: ab.dist, w: m.r * 2, d, pa }); break;
-      case 'proj':   this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'aim', x: m.x, y: m.y, a: m.wAng, r: Math.min(ab.range, 360), d, pa }); break;
-      case 'summon': this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'circle', x: m.x, y: m.y, a: 0, r: m.r + 80, d, c: 'summon' }); break;
+      case 'cone':   this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'cone', x: m.x, y: m.y, a: m.wAng, r: ab.range, arc: ab.arc, d, pa, ...BX }); break;
+      case 'circle': this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'circle', x: m.x, y: m.y, a: 0, r: ab.radius, d, pa, ...BX }); break;
+      case 'lunge':  this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'line', x: m.x, y: m.y, a: m.wAng, r: ab.dist, w: m.r * 2, d, pa, ...BX }); break;
+      case 'proj':   this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'aim', x: m.x, y: m.y, a: m.wAng, r: Math.min(ab.range, 360), d, pa, ...BX }); break;
+      case 'summon': this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'circle', x: m.x, y: m.y, a: 0, r: m.r + 80, d, c: 'summon', ...BX }); break;
       case 'zone': {
         m.zones = [];
         for (let i = 0; i < ab.count; i++) {
           const z = i === 0 ? { x: t.x, y: t.y } : { x: t.x + rnd(-ab.scatter, ab.scatter), y: t.y + rnd(-ab.scatter, ab.scatter) };
           if (hyp(z.x, z.y) > this.R - 40) { const s = (this.R - 40) / hyp(z.x, z.y); z.x *= s; z.y *= s; }
           m.zones.push(z);
-          this.emit({ e: 'tele', s: 'circle', x: z.x, y: z.y, a: 0, r: ab.radius, d, c: 'zone' });
+          this.emit({ e: 'tele', id: m.id, ab: ab.id, s: 'circle', x: z.x, y: z.y, a: 0, r: ab.radius, d, c: 'zone', ...BX });
         }
         break;
       }
     }
   }
 
+  /** Habillage des attaques pour le client : bs = 1 boss, 2 élite de l'histoire, 3 ennemi normal de l'histoire (bk = type). */
+  bxOf(m) {
+    if (m.d.tier === 'boss') return { bs: 1, bk: m.type };
+    if (m.d.story) return { bs: m.d.tier === 'elite' ? 2 : 3, bk: m.type };
+    return {};
+  }
+
   execAbility(m, ab) {
     const att = { atk: m.atk, crit: 5, cdmg: 150, src: m };
     const players = [...this.players.values()].filter((q) => q.alive);
+    if (m.d.tier === 'boss') {
+      this.emit({ e: 'bx', id: m.id, bk: m.type, ab: ab.id, s: ab.shape, x: m.x, y: m.y, a: m.wAng, r: ab.range || 0, rr: ab.radius || 0, arc: ab.arc || 0, dist: ab.dist || 0, n: ab.count || 0, z: (m.zones || []).map((z) => [Math.round(z.x), Math.round(z.y)]) });
+    }
     switch (ab.shape) {
       case 'cone':
         for (const q of players) if (this.inCone(m.x, m.y, m.wAng, ab.range, ab.arc, q)) this.damage(m, att, q, ab.mult, { parry: true });
-        this.emit({ e: 'mhit', s: 'cone', x: m.x, y: m.y, a: m.wAng, r: ab.range, arc: ab.arc });
+        this.emit({ e: 'mhit', s: 'cone', x: m.x, y: m.y, a: m.wAng, r: ab.range, arc: ab.arc, ...this.bxOf(m) });
         break;
       case 'circle':
         for (const q of players) if (hyp(q.x - m.x, q.y - m.y) <= ab.radius + q.r) this.damage(m, att, q, ab.mult, { parry: R.parryable(ab) });
-        this.emit({ e: 'mhit', s: 'circle', x: m.x, y: m.y, a: 0, r: ab.radius });
+        this.emit({ e: 'mhit', s: 'circle', x: m.x, y: m.y, a: 0, r: ab.radius, ...this.bxOf(m) });
         break;
       case 'proj': {
         const n = ab.count || 1, spread = ((ab.spread || 0) * Math.PI) / 180;
@@ -1011,7 +1022,7 @@ class World {
         return;
       case 'zone':
         for (const z of m.zones || []) {
-          this.emit({ e: 'boom', x: z.x, y: z.y, r: ab.radius, k: 'meteor' });
+          this.emit({ e: 'boom', x: z.x, y: z.y, r: ab.radius, k: 'meteor', ...this.bxOf(m) });
           for (const q of players) if (hyp(q.x - z.x, q.y - z.y) <= ab.radius + q.r) this.damage(m, att, q, ab.mult);
         }
         break;

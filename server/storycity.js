@@ -454,5 +454,36 @@ const CHAT = {
   },
 };
 
+// ------------------------------------------------------------
+//  Textes de l'histoire (storytext.js) : posés sur les missions et quêtes ci-dessus.
+//  Seuls les mots changent ; identifiants, lieux, vagues et récompenses restent ceux d'ici.
+// ------------------------------------------------------------
+const TEXT = require('./storytext');
+const TEXT_KEYS = ['title', 'intro', 'obj', 'outro', 'bossCine', 'giver', 'dlgx'];
+const pickText = (src) => { const o = {}; if (src) for (const k of TEXT_KEYS) if (src[k] !== undefined) o[k] = src[k]; return o; };
+for (const m of MISSIONS) Object.assign(m, pickText(TEXT.CHAPTER1[m.id]));
+for (const q of SIDE_QUESTS) Object.assign(q, pickText(TEXT.SIDE[q.id]));
+for (const k of Object.keys(CHAT)) delete CHAT[k];
+Object.assign(CHAT, TEXT.CHAT);
+const CHAPTER_TEXT = { 2: TEXT.CHAPTER2 };   // chapitres suivants : ajouter ici (3: TEXT.CHAPTER3, ...)
+const _mcache = {};
+/** Missions de l'étape (chapitre) : le chapitre 1, puis les chapitres écrits, puis les Portes résiduelles rejouables. */
+function missionsFor(stage) {
+  stage = Math.max(1, stage | 0);
+  if (stage === 1) return MISSIONS;
+  if (!_mcache[stage]) {
+    const v = CHAPTER_TEXT[stage] || TEXT.REPLAY;
+    _mcache[stage] = MISSIONS.map((m) => ({ ...m, bossCine: undefined, ...pickText(v[m.id]) }));
+  }
+  return _mcache[stage];
+}
+const byStage = (o, stage) => o[stage | 0] || o.more;
+/** Ce que dit Haruka à la fin d'un chapitre, avant de passer à l'étape suivante. */
+const nextStageLines = (stage) => byStage(TEXT.NEXT_STAGE, stage);
+/** Journal de quête quand le chapitre est fini : [titre, objectif]. */
+const chapterDone = (stage) => byStage(TEXT.CHAPTER_DONE, stage);
+/** Murmure de la Porte selon l'avancement (ou null). */
+function whisper(stage, mi) { const l = byStage(TEXT.WHISPERS, stage); return l[Math.min(mi | 0, l.length - 1)] || null; }
+
 const CITY = { doors: DOORS, rooms: ROOMS, walk: WALK, lots: LOTS, bounds: [BX0, BY0, BX1, BY1], k: K };
-module.exports = { ROOMS, DOORS, K, CITY_R, GATE, NPCS, MISSIONS, SIDE_QUESTS, CHAT, CITY, buildObstacles, walkAt };
+module.exports = { ROOMS, DOORS, K, CITY_R, GATE, NPCS, MISSIONS, SIDE_QUESTS, CHAT, CITY, buildObstacles, walkAt, TEXT, missionsFor, nextStageLines, chapterDone, whisper };
