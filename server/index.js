@@ -287,6 +287,7 @@ function handleGameMessage(conn, m) {
     case 'ssave': try { p.save(); } catch (e) { console.error(e); } return;   // le jeu demande d'enregistrer tout de suite (fermeture)
     case 'sslot': return world.mode === 'story' ? world.switchSlot(p, m.i | 0) : undefined;
     case 'sreset': return world.mode === 'story' ? world.resetStory(p) : undefined;
+    case 'sresetc': if (world.mode === 'story' && typeof m.k === 'string') { world.resetStory(p); world.chooseClass(p, m.k.slice(0, 12)); } return undefined;
     case 'sprops': return world.mode === 'story' ? world.addProps(m.o, m.f === 1) : undefined;
     case 'sroofs': return world.mode === 'story' ? world.addRoofs(m.o, m.f === 1) : undefined;
     case 'dlgend': if (p) { p.talkT = 0; if (world.mode === 'story' && world.offerChoice) world.offerChoice(p); } return;
