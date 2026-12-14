@@ -1504,8 +1504,6 @@ class World {
       const d = p.lgDist * step / 0.16;
       this.walk(p, p.x + Math.cos(p.lgA) * d, p.y + Math.sin(p.lgA) * d);
       p.lgT -= dt;
-    } else if (p.sdT > 0 && this.shadowMove) {
-      this.shadowMove(p, dt);   // mode histoire : bond de l'assassin
     } else if (p.dashT > 0) {
       const sp = R.DODGE.dist / R.DODGE.dur;
       const step = Math.min(dt, p.dashT);
