@@ -85,6 +85,23 @@ const NIGHT_PERIOD = 600;   // secondes : un jour complet (nuit = les 40 % de la
 const isNight = () => ((Date.now() / 1000 / NIGHT_PERIOD) % 1) >= 0.6;
 
 const PK_SLOW = Number(process.env.EA_PK_SLOW) > 0 ? Number(process.env.EA_PK_SLOW) : 1;   // test : ralentit les sauts pour les photographier
+// ---------------------------------------------------------------
+//  Ennemis plus variés : pouvoirs d'élite (« affixes »). Toutes les élites en ont un ;
+//  à partir de la 3e mission, certains ennemis normaux aussi.
+// ---------------------------------------------------------------
+const AFFIXES = ['swift', 'armored', 'vampire', 'explosive', 'berserk'];
+const AFFIX_NAMES = { swift: 'Rapide', armored: 'Blindé', vampire: 'Vampire', explosive: 'Explosif', berserk: 'Enragé' };
+// Boss : une 3e phase « dernier souffle » (sous 25 % de vie) plus rapide, plus forte et enragée
+for (const bk of ['s_boss', 's_boss2', 's_kitsune']) {
+  const d = R.MONSTERS[bk];
+  if (!d || !Array.isArray(d.phases) || !d.phases.length || d.phases.length >= 2 || d.phases.some((ph) => ph.last)) continue;   // (seulement les boss qui n'ont que 2 phases)
+  const lastPh = d.phases[d.phases.length - 1];
+  d.phases.push({
+    at: Math.min(0.25, lastPh.at - 0.15), last: true, name: `Dernier souffle : ${d.name.split(',')[0]} se déchaîne`, speed: (lastPh.speed || 1) * 1.12, enrage: true,
+    abilities: lastPh.abilities.map((a) => ({ ...a, mult: a.mult ? a.mult * 1.15 : a.mult, wind: a.wind ? a.wind * 0.88 : a.wind })),
+  });
+}
+
 const PK = { GRAV: 900, JUMP: 380, STEP: 30, REACH: 340, GRAB: 130, HIGH: 100 };   // gravité, vitesse de saut (unités/s), marche franchissable, hauteur d'escalade max, portée de prise
 
 class StoryWorld extends World {
@@ -364,6 +381,7 @@ class StoryWorld extends World {
 
   /** Mort en mode histoire : aucune perte ; on recommence la vague en cours. */
   killPlayer(p, src) {
+    if (process.env.EA_DEBUG) console.log('KILL', src && src.d ? src.d.name : src, p.maxHp, src && src.atk);
     if (!p.alive) return;
     p.alive = false;
     p.hp = 0;
@@ -378,7 +396,30 @@ class StoryWorld extends World {
     this.boss = null;
     this.projectiles.length = 0;
     this.q.gi = 0; this.q.spawned = false; this.q.ids = new Set();
+    if (!(this.cur() && this.cur().kind === 'fetch')) this.q.sp = null;   // (les herbes déjà trouvées restent trouvées)
     this.sendStory(p);
+  }
+
+  /** Explosif : à sa mort, l'ennemi explose après une courte annonce au sol. */
+  killMonster(m, src) {
+    const was = !m.dead;
+    super.killMonster(m, src);
+    if (was && m.affix === 'explosive') {
+      this.blasts = this.blasts || [];
+      this.blasts.push({ x: m.x, y: m.y, r: 170, t: 1.0, att: { atk: m.atk, crit: 0, cdmg: 150, src: m }, m });
+      this.emit({ e: 'tele', s: 'circle', x: m.x, y: m.y, a: 0, r: 170, d: 1.0, c: 'meteor' });
+    }
+  }
+
+  updateBlasts(dt) {
+    if (!this.blasts || !this.blasts.length) return;
+    for (const b of this.blasts) {
+      b.t -= dt * (this.monsterTimeScale || 1);
+      if (b.t > 0) continue;
+      this.emit({ e: 'boom', x: b.x, y: b.y, r: b.r, k: 'shell' });
+      for (const q of this.players.values()) if (q.alive && hyp(q.x - b.x, q.y - b.y) <= b.r + q.r) this.damage(b.m, b.att, q, 1.3);
+    }
+    this.blasts = this.blasts.filter((b) => b.t > 0);
   }
 
   /** Récompense d'un ennemi : XP d'histoire seulement. */
@@ -420,7 +461,8 @@ class StoryWorld extends World {
   /** Contrats ouverts au tableau de la guilde : débloqués par l'histoire et pas encore faits. */
   contracts() {
     const S = this.owner.story;
-    return City.SIDE_QUESTS.filter((q) => ((S.stage - 1) * 3 + (S.mi | 0)) >= q.req && !(S.sqd || []).includes(q.id));
+    return City.SIDE_QUESTS.filter((q) => ((S.stage - 1) * 3 + (S.mi | 0)) >= q.req && !(S.sqd || []).includes(q.id))
+      .sort((a, b) => (b.kind ? 1 : 0) - (a.kind ? 1 : 0));   // les quêtes d'un autre genre (objets, course, défense) en premier
   }
 
   /** Le contrat pris à la guilde (un seul à la fois), ou null. */
@@ -490,7 +532,7 @@ class StoryWorld extends World {
   sendStory(p, full) {
     const S = p.story;
     const M = this.cur();
-    let qt = '', qo = '', qx = 0, qy = 0, qr = 0, qn = '';
+    let qt = '', qo = '', qx = 0, qy = 0, qr = 0, qn = '', spi = null;
     // marqueur « ! » : le personnage qui attend le contrat pris, sinon la guilde s'il y a des contrats ouverts
     const acc = this.accepted();
     const sqn = acc ? (this.side ? [] : [acc.giver]) : (this.contracts().length ? ['hayato'] : []);
@@ -508,6 +550,15 @@ class StoryWorld extends World {
       if (this.q.state === 'active') {
         qo = `${M.obj}  (${this.monsters.size > 0 ? this.monsters.size + ' ennemis' : 'rejoins la zone'})`;
         qx = M.where.x; qy = M.where.y; qr = M.where.r;
+        const si = this.specialInfo(M);
+        if (si) {
+          qo = si.qo; spi = si;
+          if (si.qi && si.qi.length) {   // le marqueur pointe vers l'objet ou le drapeau le plus proche
+            let b = si.qi[0], bd = 1e12;
+            for (const it of si.qi) { const d = hyp(it[0] - p.x, it[1] - p.y); if (d < bd) { bd = d; b = it; } }
+            qx = b[0]; qy = b[1]; qr = 120;
+          }
+        } else if (M.kind) qo = `${M.obj}  (rejoins la zone)`;
       } else {
         const g = this.npc(M.giver);
         qo = `Parler à ${g.name}`;
@@ -522,9 +573,9 @@ class StoryWorld extends World {
       ch: CHESTS.filter((c) => !(S.chests || []).includes(c.id) && hyp(p.x - c.x, p.y - c.y) < 1500).map((c) => [c.x, c.y]), chn: (S.chests || []).length, cht: CHESTS.length,
       fts: SHRINES.map((s, i) => ({ i, n: s.n, x: s.x, y: s.y, u: (S.fts || []).includes(s.id) ? 1 : 0 })),
       diff: S.diff == null ? 1 : S.diff | 0, mount: S.mount | 0, gold: S.gold | 0, lvl: S.lvl, xp: Math.floor(S.xp), xpn: R.storyXpToNext(S.lvl), stage: S.stage, wpn: S.wpn, cls: S.cls, chap: City.chapterName(S.stage),
-      mi: S.mi | 0, qt, qo, qx, qy, qr, qn, sq, sqn: (this.side || this.q.state !== 'idle') ? [] : sqn, left: this.monsters.size,
+      mi: S.mi | 0, qt, qo, qx, qy, qr, qn, sq, qi: spi && spi.qi ? spi.qi : undefined, qtm: spi ? spi.qtm : undefined, ttl: S.title || '', aura: S.aura || '', sqn: (this.side || this.q.state !== 'idle') ? [] : sqn, left: this.monsters.size,
       tr: S.tree || {}, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp), tpm: ST.pointsTotal(S.lvl, S.bonusTp), tree: (full || p._treeCls !== S.cls) ? (p._treeCls = S.cls, ST.clientInfo(S.cls)) : undefined,
-      npcs: full ? City.NPCS.map((n) => ({ id: n.id, name: n.name, role: n.role, x: n.x, y: n.y, skin: n.skin, a: n.a })) : undefined,
+      npcs: full ? City.NPCS.map((n) => ({ id: n.id, name: n.name, role: n.role, x: n.x, y: n.y, skin: n.skin, a: n.a, b: ((City.CHAT[n.id] || {}).wait || []).filter((l) => typeof l === 'string' && l.length < 120).slice(0, 4) })) : undefined,   // b : petites phrases dites quand on passe à côté
       classes: full ? Object.entries(R.STORY_CLASSES).map(([k, c]) => ({ k, n: c.name, d: c.desc, w: c.weapon, c: c.color })) : undefined,
       weapons: full ? R.STORY_WEAPON_IDS.map((k) => ({ k, n: R.STORY_WEAPONS[k].name, m: R.STORY_WEAPONS[k].model, l: R.STORY_WEAPONS[k].light.map((d) => ({ t: d.t, fin: d.fin ? 1 : 0, sp: d.spin ? 1 : 0 })), h: { t: R.STORY_WEAPONS[k].heavy.t, sp: R.STORY_WEAPONS[k].heavy.spin ? 1 : 0 } })) : undefined,
       cw: R.STORY.comboWindow,
@@ -621,7 +672,7 @@ class StoryWorld extends World {
       }
     }
     this.q.spawned = true;
-    this.emit({ e: 'wave', x: M.where.x, y: M.where.y, n: this.q.gi + 1, boss: isBoss ? 1 : 0, nm: isBoss && this.boss ? this.boss.d.name : '' });
+    this.emit({ e: 'wave', x: M.where.x, y: M.where.y, n: this.q.gi + 1, boss: isBoss ? 1 : 0, nm: isBoss && this.boss ? this.boss.d.name : '', ph: isBoss && this.boss && this.boss.d.phases ? this.boss.d.phases.map((ph) => ph.at) : undefined });
     if (isBoss && M.bossCine && !this.side) this.dlgAll(p, 'vargas', M.bossCine, { cine: 1 });
     for (const q of (this.multi ? this.players.values() : [p])) q.send({ t: 'note', m: isBoss ? `⚠ ${R.MONSTERS[grp[0][0]].name} !` : `Des ennemis surgissent !` });
     this.sendStoryAll();
@@ -644,6 +695,12 @@ class StoryWorld extends World {
       this.dlg(p, Q.giver, Q.outro, Q.cine ? { cine: 1 } : {});
       S.sqd = [...(S.sqd || []), Q.id];
       S.sqa = '';
+      if (Q.reward) {   // récompense spéciale : un titre et une aura
+        S.titles = [...new Set([...(S.titles || []), Q.reward.title])];
+        S.title = Q.reward.title;
+        if (Q.reward.aura) { S.auras = [...new Set([...(S.auras || []), Q.reward.aura])]; S.aura = Q.reward.aura; }
+        p.send({ t: 'note', m: `Nouveau titre : « ${Q.reward.title} »${Q.reward.aura ? ' et une nouvelle aura autour de ton héros !' : ''}` });
+      }
       if (Q.id === 'q_kitsune') { S.mount = 1; p.send({ t: 'note', m: 'Le Kitsune te reconnaît : tu peux maintenant le chevaucher ! (touche de monture)' }); }
       p.dirty = true; p.urgent = true;
       try { p.save(); } catch (e) { console.error(e); }
@@ -686,6 +743,7 @@ class StoryWorld extends World {
   updateMission(dt) {
     const M = this.cur();
     if (!this.owner || !M || this.q.state !== 'active') return;
+    if (M.kind) return this.updateSpecial(M, dt);
     if (!this.q.spawned) {
       // les ennemis apparaissent quand quelqu'un du groupe approche de la zone
       for (const p of this.players.values()) {
@@ -701,6 +759,117 @@ class StoryWorld extends World {
       if (this.q.gi >= M.groups.length) this.completeMission();
       else this.spawnGroup();
     }
+  }
+
+  // ---------------------------------------------------------------
+  //  Quêtes annexes spéciales : objets à trouver, course sur les toits, position à tenir
+  // ---------------------------------------------------------------
+  updateSpecial(M, dt) {
+    const q = this.q;
+    if (!q.sp) q.sp = { init: false };
+    const sp = q.sp, W = M.where;
+    const alive = [...this.players.values()].filter((p) => p.alive);
+    if (M.kind === 'fetch') {
+      if (!sp.init) {   // les objets sont posés au hasard dans les rues autour du lieu
+        sp.init = true; sp.items = [];
+        for (let tries = 0; tries < 4000 && sp.items.length < (M.count || 5); tries++) {
+          const a = rnd(0, TAU), d = rnd(180, W.r), x = W.x + Math.cos(a) * d, y = W.y + Math.sin(a) * d;
+          if (!City.walkAt(x, y) || this.roofTopAt(x, y) >= 0) continue;
+          if (sp.items.some((it) => hyp(it.x - x, it.y - y) < 320)) continue;
+          sp.items.push({ x: Math.round(x), y: Math.round(y), got: false });
+        }
+      }
+      for (const it of sp.items) {
+        if (it.got) continue;
+        if (alive.some((p) => hyp(p.x - it.x, p.y - it.y) < 110)) {
+          it.got = true;
+          this.emit({ e: 'pickup', x: it.x, y: it.y });
+          const n = sp.items.filter((i) => i.got).length;
+          for (const p of this.players.values()) p.send({ t: 'note', m: `Herbe de lune trouvée (${n}/${sp.items.length})` });
+          this.sendStoryAll();
+        }
+      }
+      if (sp.items.length && sp.items.every((i) => i.got)) this.completeMission();
+      return;
+    }
+    if (M.kind === 'race') {
+      if (!sp.init) {   // drapeaux posés sur des toits proches les uns des autres (sinon dans la rue)
+        sp.init = true; sp.cps = []; sp.i = 0; sp.t = 0; sp.on = false;
+        const roofs = (this.roofs || []).filter((r) => r.top >= 110 && hyp(r.x - W.x, r.y - W.y) < W.r);
+        let cur = null;
+        roofs.sort((a, b) => hyp(a.x - W.x, a.y - W.y) - hyp(b.x - W.x, b.y - W.y));
+        if (roofs.length) cur = roofs[0];
+        const used = new Set();
+        while (cur && sp.cps.length < (M.count || 5)) {
+          used.add(cur);
+          sp.cps.push({ x: Math.round(cur.x), y: Math.round(cur.y), h: Math.round(cur.top) });
+          const nx = roofs.filter((r) => !used.has(r) && hyp(r.x - cur.x, r.y - cur.y) > 260 && hyp(r.x - cur.x, r.y - cur.y) < 750);
+          cur = nx.length ? nx[Math.floor(Math.random() * Math.min(3, nx.length))] : null;
+        }
+        for (let tries = 0; tries < 3000 && sp.cps.length < (M.count || 5); tries++) {   // pas assez de toits : on complète dans la rue
+          const last = sp.cps[sp.cps.length - 1] || { x: W.x, y: W.y };
+          const a = rnd(0, TAU), d = rnd(300, 600), x = last.x + Math.cos(a) * d, y = last.y + Math.sin(a) * d;
+          if (City.walkAt(x, y)) sp.cps.push({ x: Math.round(x), y: Math.round(y), h: 0 });
+        }
+        sp.limit = 14 + 7 * sp.cps.length;
+      }
+      const cp = sp.cps[sp.i];
+      if (!cp) return this.completeMission();
+      if (sp.on) {
+        sp.t -= dt;
+        if (sp.t <= 0) {   // trop lent : on recommence au premier drapeau
+          sp.on = false; sp.i = 0;
+          for (const p of this.players.values()) p.send({ t: 'note', m: 'Trop lent ! Retourne au premier drapeau pour recommencer la course.' });
+          this.sendStoryAll();
+          return;
+        }
+      }
+      if (alive.some((p) => hyp(p.x - cp.x, p.y - cp.y) < 130 && (p.h || 0) >= cp.h - 30)) {
+        if (!sp.on) { sp.on = true; sp.t = sp.limit; }
+        this.emit({ e: 'pickup', x: cp.x, y: cp.y, h: cp.h, k: 'flag' });
+        sp.i++;
+        if (sp.i >= sp.cps.length) return this.completeMission();
+        for (const p of this.players.values()) p.send({ t: 'note', m: `Drapeau ${sp.i}/${sp.cps.length} !  Encore ${Math.ceil(sp.t)} s` });
+        this.sendStoryAll();
+      }
+      return;
+    }
+    if (M.kind === 'hold') {
+      if (!sp.init) { sp.init = true; sp.t = M.hold || 45; sp.next = 0; sp.gi = 0; sp.ids = new Set(); }
+      const inZone = alive.some((p) => hyp(p.x - W.x, p.y - W.y) < W.r);
+      if (!inZone) return;
+      sp.t -= dt; sp.next -= dt;
+      for (const id of [...sp.ids]) { const m = this.monsters.get(id); if (!m || m.dead) sp.ids.delete(id); }
+      if (sp.next <= 0 && sp.ids.size < 6 && sp.t > 3) {   // une vague toutes les 12 secondes, depuis le bord de la place
+        sp.next = 12;
+        const grp = M.groups[sp.gi % M.groups.length]; sp.gi++;
+        const lvl = Math.max(1, 1 + 2 * (this.owner.story.mi | 0) + (this.owner.story.stage - 1) * 4);
+        for (const [type, count] of grp) {
+          for (let i = 0; i < count; i++) {
+            const a = rnd(0, TAU), x = W.x + Math.cos(a) * (W.r + 250), y = W.y + Math.sin(a) * (W.r + 250);
+            const m = this.spawnMonster(this.variant(type, this.owner.story.stage | 0), lvl, x, y);
+            m.target = this.nearestAlive(W.x, W.y) || this.owner; m.phase = 0;
+            sp.ids.add(m.id);
+          }
+        }
+        this.emit({ e: 'wave', x: W.x, y: W.y, n: sp.gi, boss: 0, nm: '' });
+      }
+      if (sp.t <= 0) {
+        for (const id of sp.ids) { const m = this.monsters.get(id); if (m && !m.dead) { m.dead = true; this.monsters.delete(id); this.emit({ e: 'die', x: m.x, y: m.y, t: 0, r: m.r, boss: 0 }); } }
+        this.completeMission();
+      }
+      return;
+    }
+  }
+
+  /** Infos des quêtes spéciales pour l'écran : objets restants / drapeau suivant / temps restant. */
+  specialInfo(M) {
+    const sp = this.q.sp;
+    if (!M || !M.kind || !sp || !sp.init || this.q.state !== 'active') return null;
+    if (M.kind === 'fetch') { const left = sp.items.filter((i) => !i.got); return { qi: left.map((i) => [i.x, i.y, 0]), qo: `${M.obj}  (${sp.items.length - left.length}/${sp.items.length})` }; }
+    if (M.kind === 'race') { const cp = sp.cps[sp.i]; return { qi: cp ? [[cp.x, cp.y, cp.h]] : [], qtm: sp.on ? Math.max(0, Math.ceil(sp.t)) : undefined, qo: `Drapeau ${sp.i + 1}/${sp.cps.length}${sp.on ? `  -  ${Math.max(0, Math.ceil(sp.t))} s` : '  -  le chrono démarre au premier'}` }; }
+    if (M.kind === 'hold') return { qtm: Math.max(0, Math.ceil(sp.t)), qo: `Tiens la place : encore ${Math.max(0, Math.ceil(sp.t))} s` };
+    return null;
   }
 
   // ---------------------------------------------------------------
@@ -1022,8 +1191,20 @@ class StoryWorld extends World {
       m.hp = m.maxHp = Math.round(m.maxHp * (boss ? 1.25 : 1.1));
       m.cdK = boss ? 0.9 : 0.8;
       m.seqN = 0; m.light = 0;
+      // pouvoir d'élite
+      const prog = p && p.story ? ((p.story.stage | 0) - 1) * 3 + (p.story.mi | 0) : 0;
+      if (!boss && !o.minion && (m.d.tier === 'elite' || (prog >= 2 && Math.random() < 0.15))) this.giveAffix(m, o.affix || AFFIXES[Math.floor(Math.random() * AFFIXES.length)]);
     }
     return m;
+  }
+
+  /** Donne un pouvoir d'élite à un ennemi. */
+  giveAffix(m, af) {
+    if (!AFFIX_NAMES[af]) return;
+    m.affix = af; m.afI = AFFIXES.indexOf(af) + 1;
+    if (af === 'swift') { m.speed *= 1.35; m.cdK = (m.cdK || 1) * 0.85; }
+    if (af === 'armored') m.mshield = Math.round(m.maxHp * 0.35);
+    if (m.d.tier !== 'elite') { m.hp = m.maxHp = Math.round(m.maxHp * 1.3); if (m.mshield) m.mshield = Math.round(m.maxHp * 0.35); }   // ennemi normal avec un pouvoir : un peu plus costaud
   }
 
   /** Variété d'ennemis : certains soldats sont remplacés par des esquiveurs, des mages (zones au sol) ou des invocateurs ; le chapitre 2 a son propre boss. */
@@ -1174,6 +1355,21 @@ class StoryWorld extends World {
 
   /** Hache : la Peau de pierre (niveau 1) réduit les dégâts subis de 8 %. */
   applyDamage(src, tgt, dmg, crit, o, att) {
+    if (tgt.isMonster && tgt.mshield > 0 && dmg > 0) {   // Blindé : l'armure absorbe d'abord les coups
+      const ab = Math.min(dmg, tgt.mshield);
+      tgt.mshield -= ab; dmg -= ab;
+      this.emit({ e: 'abs', x: tgt.x, y: tgt.y, v: Math.round(ab), id: tgt.id, m: 1 });
+      if (tgt.mshield <= 0) { tgt.mshield = 0; this.emit({ e: 'afx', k: 'armorbreak', id: tgt.id, x: tgt.x, y: tgt.y }); }
+      if (dmg <= 0) return 0;
+    }
+    if (tgt.isMonster && tgt.affix === 'berserk' && !tgt.berserk && tgt.hp - dmg < tgt.maxHp * 0.5 && tgt.hp - dmg > 0) {   // Enragé : sous 50 % de vie
+      tgt.berserk = true; tgt.enraged = true; tgt.atk *= 1.25; tgt.speed *= 1.15;
+      this.emit({ e: 'afx', k: 'berserk', id: tgt.id, x: tgt.x, y: tgt.y });
+    }
+    if (src && src.isMonster && src.affix === 'vampire' && tgt.isPlayer && !src.dead && dmg > 0) {   // Vampire : se soigne en frappant
+      src.hp = Math.min(src.maxHp, src.hp + dmg * 0.35);
+      this.emit({ e: 'afx', k: 'vampire', id: src.id, x: src.x, y: src.y });
+    }
     if (tgt.isPlayer === true && tgt.story && tgt.story.wpn === 'axe' && (tgt.story.wt | 0) >= 1) dmg = Math.max(1, Math.round(dmg * 0.92));
     if (tgt.isPlayer === true && tgt.riding && tgt.rideKind === 'golem') dmg = Math.max(1, Math.round(dmg * (1 - MOUNTS.golem.dr)));
     return super.applyDamage(src, tgt, dmg, crit, o, att);
@@ -1333,6 +1529,7 @@ class StoryWorld extends World {
       if (p.ultT > 0) { p.ultT -= dt; if (p.ultT <= 0 && p.alive) this.ultimateHit(p); }
     }
     this.updatePhases(dt);
+    this.updateBlasts(dt);
     super.tick(dt);
     this.updateMission(dt);
     this.sendT = (this.sendT || 0) - dt;

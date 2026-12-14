@@ -256,10 +256,14 @@ function leaderboard(kind) {
   return rows;
 }
 
+const STORY_IGNORED = new Set(["element","elup","equip","unequip","equipbest","sell","sellall","salvage","upgrade","reforge","wmod","wpick","learn","stat","respec","class","quote","shop","buy","buystock","shopreroll","buyback","trade_req","trade_accept","trade_decline","trade_add","trade_remove","trade_gold","trade_ok","trade_cancel","charge","claimq"]);   // (actions des arènes, sans effet dans l'histoire)
+
 function handleGameMessage(conn, m) {
   const p = conn.player;
   const world = p.world;
   if (typeof m.t === 'string' && m.t.startsWith('admin_')) return Admin.handle(p, m, () => [...worlds.pve.players.values(), ...worlds.pvp.players.values()]);
+  // mode histoire : les actions des arènes (boutique, équipement, échanges, points de compétence des arènes...) sont ignorées
+  if (world.mode === 'story' && STORY_IGNORED.has(m.t)) return undefined;
   switch (m.t) {
     case 'mel':
       if (world.mode !== 'story') return undefined;
@@ -274,7 +278,7 @@ function handleGameMessage(conn, m) {
     case 'smount': return world.mode === 'story' ? world.toggleMount(p) : undefined;
     case 'sbuy': return world.mode === 'story' ? world.shopBuy(p, m.k) : undefined;
     case 'gtest': if (process.env.EA_TEST && world.mode === 'story') { p.story.gold = 1000; world.sendStory(p); } return;   // test automatique uniquement
-    case 'stest': if (process.env.EA_TEST && world.mode === 'story') { p.story.stage = m.stage | 0 || 1; p.story.mi = m.mi | 0; p.story.lvl = m.lvl | 0 || 1; world.sendStory(p, true); } return;   // test automatique uniquement
+    case 'stest': if (process.env.EA_TEST && world.mode === 'story') { p.story.stage = m.stage | 0 || 1; p.story.mi = m.mi | 0; p.story.lvl = m.lvl | 0 || 1; p.recompute(); p.hp = p.maxHp; world.sendStory(p, true); } return;   // test automatique uniquement
     case 'mtest': if (process.env.EA_TEST && world.mode === 'story' && require('./rules').MONSTERS[m.k]) { const mm = world.spawnMonster(m.k, m.lvl | 0 || 5, p.x + 150, p.y); mm.target = p; mm.phase = 0; } return;   // test automatique uniquement
     case 'htest': if (process.env.EA_TEST && world.mode === 'story' && p.alive) { p.hp = p.maxHp; p.dirty = true; p.meDirty = true; } return;   // test automatique uniquement
     case 'motest': if (process.env.EA_TEST && world.mode === 'story') { p.story.mount = 1; p.story.mo = ['wolf', 'golem']; p.story.mk = m.k || 'kitsune'; if (p.riding) { p.rideKind = p.story.mk; p.dirty = true; } } return;   // test automatique uniquement

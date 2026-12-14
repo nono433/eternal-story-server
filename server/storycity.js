@@ -406,6 +406,43 @@ SIDE_QUESTS.push({
   outro: [['setsuna', "Le temple est enfin silencieux. Les anciens esprits te remercient, chasseur. Cette victoire ne sera pas oubliée."]],
   xp: 320, tp: 2,
 });
+// ---- Quêtes annexes d'un autre genre : objets à trouver, course sur les toits, position à tenir ----
+SIDE_QUESTS.push({
+  id: 'q_herbs', kind: 'fetch', count: 5, title: 'Les herbes de Mio', giver: 'mira', req: 2,
+  intro: [
+    ['mira', "Chasseur, encore moi ! Mes réserves d'herbes de lune sont vides, et les blessés de la Porte en ont besoin."],
+    ['mira', "Elles poussent entre les pavés, près de mon pavillon. On les reconnaît à leur lueur verte. Il m'en faut cinq."],
+    ['hero', "Cinq herbes qui brillent. Je les trouve."],
+  ],
+  obj: "Ramasser les herbes de lune autour du pavillon de Mio", where: { x: 150, y: 2900, r: 1300 },
+  groups: [],
+  outro: [['mira', "Elles sont parfaites ! Grâce à toi, je vais pouvoir soigner tout le monde cette nuit. Tiens, garde ce titre : tu le mérites, herboriste."]],
+  xp: 120, tp: 1, reward: { title: 'Herboriste du sanctuaire', aura: 'leaf' },
+});
+SIDE_QUESTS.push({
+  id: 'q_roofs', kind: 'race', count: 5, title: 'La course des toits', giver: 'kaito', req: 2,
+  intro: [
+    ['kaito', "Tu grimpes bien, chasseur. Je t'ai vu sur les toits. Mais es-tu rapide ?"],
+    ['kaito', "J'ai planté cinq drapeaux sur les toits autour de ma tour. Touche-les tous, dans l'ordre, avant la fin du temps. Le chrono démarre au premier."],
+    ['hero', "Prépare ton chrono."],
+  ],
+  obj: "Toucher les cinq drapeaux sur les toits avant la fin du temps", where: { x: 700, y: -900, r: 1500 },
+  groups: [],
+  outro: [['kaito', "Incroyable ! Même mes meilleurs guetteurs n'ont jamais fait ce temps. Désormais, on t'appellera le coureur des toits."]],
+  xp: 160, tp: 1, reward: { title: 'Coureur des toits', aura: 'wind' },
+});
+SIDE_QUESTS.push({
+  id: 'q_hold', kind: 'hold', hold: 45, title: 'Tenir la place de la Lune', giver: 'ren', req: 4,
+  intro: [
+    ['ren', "Chasseur. Les ombres vont frapper la place de la Lune ce soir. Des familles s'y abritent."],
+    ['ren', "Il ne faut pas tout tuer : il faut TENIR. Reste sur la place pendant quarante-cinq secondes, le temps que les familles partent. Les ombres viendront par vagues."],
+    ['hero', "Personne ne passera."],
+  ],
+  obj: "Tenir la place de la Lune pendant 45 secondes", where: { x: 1350, y: 12700, r: 420 },
+  groups: [[['s_grunt', 3]], [['s_assassin', 2], ['s_archer', 1]], [['s_dodger', 2], ['s_mage', 1]], [['s_brute', 1], ['s_grunt', 2]]],
+  outro: [['ren', "Les familles sont à l'abri. Tu as tenu comme un mur, chasseur. Ce titre est à toi : Rempart de la Lune."]],
+  xp: 300, tp: 2, reward: { title: 'Rempart de la Lune', aura: 'light' },
+});
 for (const q of SIDE_QUESTS) {
   if (q.where.x !== GATE.x || q.where.y !== GATE.y) { q.where.x = Math.round(q.where.x * K); q.where.y = Math.round(q.where.y * K); }
   q.where.r = Math.round(q.where.r * K);

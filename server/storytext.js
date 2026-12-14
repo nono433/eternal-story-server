@@ -441,9 +441,9 @@ const WHISPERS = {
 
 // Répliques des boss quand ils changent de phase (identifiant d'ennemi -> une réplique par phase)
 const TAUNTS = {
-  s_boss: ["Kurogane : « Ton pas... le même qu'avant. Tu te souviens tout seul. »", "Kurogane : « Encore ! Montre-moi que la Porte ne t'a pas tout pris ! »"],
-  s_boss2: ["Raiden : « Deux lames. Comme ton... Non. Pas encore. »", "Raiden : « Plus vite ! Le troisième Gardien ne te laissera pas respirer ! »"],
-  s_kitsune: ["Le Kitsune hurle... et dans ce cri, tu crois entendre ton nom."],
+  s_boss: ["Kurogane : « Ton pas... le même qu'avant. Tu te souviens tout seul. »", "Kurogane : « Encore ! Montre-moi que la Porte ne t'a pas tout pris ! »", "Kurogane : « Ma dernière garde... Si tu passes, la Porte est à toi. »"],
+  s_boss2: ["Raiden : « Deux lames. Comme ton... Non. Pas encore. »", "Raiden : « Plus vite ! Le troisième Gardien ne te laissera pas respirer ! »", "Raiden : « Mes lames ne tremblent jamais. Pourquoi tremblent-elles maintenant ? »"],
+  s_kitsune: ["Le Kitsune hurle... et dans ce cri, tu crois entendre ton nom.", "Les neuf queues s'embrasent : le Kitsune joue sa dernière flamme !"],
 };
 
 module.exports = { OPENING, CHAPTER1, CHAPTER2, REPLAY, NEXT_STAGE, CHAPTER_DONE, SIDE, CHAT, GUILD, SHOP_HELLO, WHISPERS, TAUNTS };

@@ -1567,6 +1567,7 @@ class World {
           s: m.state === 'wind' ? 2 : m.state === 'rec' || m.state === 'dash' ? 3 : m.target ? 1 : 0,
           w: m.state === 'wind' ? Math.round((1 - m.windT / m.windMax) * 100) / 100 : 0,
           c: (m.champion ? 1 : 0) | (m.d.tier === 'boss' ? 2 : 0) | (m.enraged ? 4 : 0) | (m.slowT > 0 ? 8 : 0) | (m.minion ? 16 : 0) | (m.d.tier === 'elite' ? 32 : 0) | (m.stunT > 0 ? 64 : 0),
+          af: m.afI || undefined, sh: m.mshield > 0 ? Math.ceil(m.mshield) : undefined,
         });
       }
       for (const b of this.projectiles) {

@@ -178,7 +178,11 @@ class Player {
       gold: Math.max(0, Math.min(9999999, so.gold | 0)), wt: Math.max(0, Math.min(3, so.wt | 0)), mount: so.mount ? 1 : 0, mo: Array.isArray(so.mo) ? so.mo.filter((x) => x === 'wolf' || x === 'golem') : [], mk: ['kitsune', 'wolf', 'golem'].includes(so.mk) ? so.mk : '', chests: Array.isArray(so.chests) ? so.chests.filter((x) => typeof x === 'string').slice(0, 40).map((x) => x.slice(0, 8)) : [], fts: Array.isArray(so.fts) ? so.fts.filter((x) => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 8)) : [], diff: Math.max(0, Math.min(2, so.diff == null ? 1 : so.diff | 0)),
       bonusTp: Math.max(0, Math.min(60, so.bonusTp | 0)),   // points de progression gagnés avec les quêtes annexes
       sqd: Array.isArray(so.sqd) ? so.sqd.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 20)) : [],   // quêtes annexes terminées
-      sqa: typeof so.sqa === 'string' ? so.sqa.slice(0, 20) : '',   // contrat pris à la guilde (un seul à la fois)   // mission en cours (groupe d'ennemis atteint)
+      sqa: typeof so.sqa === 'string' ? so.sqa.slice(0, 20) : '',
+      titles: Array.isArray(so.titles) ? so.titles.filter((x) => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 40)) : [],   // titres gagnés (quêtes annexes)
+      title: typeof so.title === 'string' ? so.title.slice(0, 40) : '',
+      auras: Array.isArray(so.auras) ? so.auras.filter((x) => ['leaf', 'wind', 'light'].includes(x)) : [],   // auras gagnées
+      aura: ['leaf', 'wind', 'light', ''].includes(so.aura) ? (so.aura || '') : '',   // contrat pris à la guilde (un seul à la fois)   // mission en cours (groupe d'ennemis atteint)
     };
     this.story.tree = ST.sanitize(so.tree, this.story.lvl, this.story.bonusTp, this.story.cls);   // arbre de SA classe (les points d'un autre arbre sont rendus)   // arbre de progression de l'histoire (rangs par nœud)
   }
