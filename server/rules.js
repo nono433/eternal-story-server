@@ -968,12 +968,8 @@ STORY_WEAPONS.bow = {
 };
 const STORY_WEAPON_IDS = Object.keys(STORY_WEAPONS);
 // Classes du mode histoire : chacune a SON arme (verrouillée) et ses propres statistiques
+// (l'Assassin a été retiré : une ancienne sauvegarde Assassin garde sa progression et redemande une classe)
 const STORY_CLASSES = {
-  assassin: {
-    name: 'Assassin', weapon: 'dagger', color: '#b04cff',
-    desc: "Rapide et mortel. Dague : enchaînements très rapides, bond éclair vers la cible, beaucoup de critiques. Peu de vie.",
-    mods: { hp: 0.85, atk: 1.15, def: 0.85, crit: 12, cdmg: 25, spd: 6 },
-  },
   mage: {
     name: 'Mage', weapon: 'staff', color: '#4fa8ff',
     desc: "Attaque à distance. Bâton : traits d'énergie qui traversent les ennemis, explosion finale. Très fort mais fragile.",
