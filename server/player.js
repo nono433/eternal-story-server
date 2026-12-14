@@ -191,6 +191,7 @@ class Player {
 
   recompute() {
     if (this.inStory) return this.recomputeStory();
+    this.kit = this.cl.kit.map((id) => R.SKILL_DEFS[id]);   // retour aux arènes : compétences de la classe normale
     const b = R.baseStats(this.level);
     const cm = this.cl.mods;
     let hp = b.hp * cm.hp, atk = b.atk * cm.atk, def = b.def * cm.def, crit = b.crit + cm.crit, cdmg = b.cdmg + cm.cdmg, spd = cm.spd;
@@ -261,7 +262,17 @@ class Player {
 
   /** Mode histoire : statistiques tirées du NIVEAU D'HISTOIRE seulement (ni équipement, ni arbre, ni arme à feu).
    *  La classe, les compétences et l'élément du joueur restent les siens. */
+  /** Compétences du mode histoire de la classe choisie (7, débloquées par le niveau d'histoire). */
+  storyKit() { return R.STORY_SKILLS[this.story.cls] || R.STORY_SKILLS.tank; }
+  /** Rangs des compétences d'histoire { id: rang } (0 = pas encore débloquée). */
+  storyRanks() {
+    const out = {};
+    this.storyKit().forEach((sk, i) => { const r = R.storySkillRank(this.story.lvl, i); if (r > 0) out[sk.id] = r; });
+    return out;
+  }
+
   recomputeStory() {
+    this.kit = this.storyKit();
     const L = this.story.lvl;
     const b = R.baseStats(L);
     const sc = R.STORY_CLASSES[this.story.cls];
@@ -291,8 +302,14 @@ class Player {
     S.xp += amount;
     let gained = 0;
     const before = { hp: this.maxHp, atk: this.st ? this.st.atk : 0, def: this.st ? this.st.def : 0 };
+    const lv0 = S.lvl;
     while (S.xp >= R.storyXpToNext(S.lvl) && gained < 200) { S.xp -= R.storyXpToNext(S.lvl); S.lvl++; gained++; }
     if (gained) {
+      // nouvelles compétences débloquées par ce niveau
+      this.storyKit().forEach((sk, i) => {
+        const u = R.STORY_SLOT_UNLOCK[i];
+        if (u > lv0 && u <= S.lvl) this.send({ t: 'note', m: `Nouvelle compétence : ${sk.name} (emplacement ${i + 1}). ${sk.desc}` });
+      });
       this.recompute(); this.hp = this.maxHp; this.urgent = true;
       // fanfare de niveau : ce que le niveau t'apporte, et les points à dépenser dans l'arbre
       this.send({ t: 'lvlup', lvl: S.lvl, n: gained, hp: this.maxHp - before.hp, atk: this.st.atk - before.atk, def: this.st.def - before.def, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp) });
@@ -318,6 +335,7 @@ class Player {
   me() {
     return {
       sy: { lvl: this.story.lvl, stage: this.story.stage, wpn: this.story.wpn, cls: this.story.cls },
+      ssk: this.inStory ? { k: this.storyKit().map((sk) => sk.id), n: this.storyKit().map((sk) => sk.name), d: this.storyKit().map((sk) => sk.desc), c: this.storyKit().map((sk) => sk.cd), u: R.STORY_SLOT_UNLOCK, r: this.storyRanks() } : undefined,
       id: this.id, name: this.name, level: this.level, xp: Math.floor(this.xp), xpn: R.xpToNext(this.level),
       gold: this.gold, crystals: this.crystals, materials: this.materials, stones: this.stones, relics: this.relics,
       potions: this.potions, adren: this.adren, plates: this.plates, rations: this.rations, drinks: this.drinks, sp: this.skillPoints, skills: this.skills,

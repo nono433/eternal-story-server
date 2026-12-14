@@ -519,11 +519,11 @@ class World {
     const a = p.aim;
     switch (sk.kind) {
       case 'cone':
-        this.emit({ e: 'sk', k: sk.id, id: p.id, x: p.x, y: p.y, a, r: sk.range, arc: sk.arc, tr: tier });
+        this.emit({ e: 'sk', k: sk.vk || sk.id, id: p.id, x: p.x, y: p.y, a, r: sk.range, arc: sk.arc, tr: tier });
         for (const t of this.targetsFor(p)) if (this.inCone(p.x, p.y, a, sk.range, sk.arc, t)) this.damage(p, att, t, sk.mult * rm, { kb: 260, parry: true });
         break;
       case 'circle':
-        this.emit({ e: 'sk', k: sk.id, id: p.id, x: p.x, y: p.y, a, r: sk.radius * rs, tr: tier });
+        this.emit({ e: 'sk', k: sk.vk || sk.id, id: p.id, x: p.x, y: p.y, a, r: sk.radius * rs, tr: tier });
         for (const t of this.targetsFor(p)) {
           if (hyp(t.x - p.x, t.y - p.y) <= sk.radius * rs + t.r) {
             const dealt = this.damage(p, att, t, sk.mult * rm, { kb: sk.kb || 200 });
@@ -538,7 +538,7 @@ class World {
         // une ou plusieurs flèches / projectiles en éventail
         const n = (sk.count || 1) + (sk.count > 1 && tier >= 4 ? 1 : 0), spread = sk.spread || 0;   // palier Maître : une salve de plus
         const a2 = sk.crit ? { ...att, crit: 100 } : att; // « Tir précis » : critique garanti
-        this.emit({ e: 'sk', k: sk.id, id: p.id, x: p.x, y: p.y, a, r: 0, tr: tier });
+        this.emit({ e: 'sk', k: sk.vk || sk.id, id: p.id, x: p.x, y: p.y, a, r: 0, tr: tier });
         for (let i = 0; i < n; i++) {
           this.spawnProjectile(p, a2, {
             a: a + (i - (n - 1) / 2) * spread, speed: sk.speed, range: sk.range, r: sk.r, aoe: sk.aoe ? sk.aoe * rs : sk.aoe, mult: sk.mult * rm, tier,
@@ -556,18 +556,18 @@ class World {
       case 'buff':
         p.rageT = sk.dur * (1 + 0.05 * tb);
         p.rageAtk = sk.atk * (1 + 0.02 * (rank - 1));
-        this.emit({ e: 'sk', k: sk.id, id: p.id, x: p.x, y: p.y, a, r: 90, tr: tier });
+        this.emit({ e: 'sk', k: sk.vk || sk.id, id: p.id, x: p.x, y: p.y, a, r: 90, tr: tier });
         break;
       case 'warcry':
         p.warT = sk.dur * (1 + 0.05 * tb);
         p.warRed = Math.min(0.6, sk.red + 0.004 * (rank - 1));
         p.warAtk = sk.atk * (1 + 0.02 * (rank - 1));
-        this.emit({ e: 'sk', k: sk.id, id: p.id, x: p.x, y: p.y, a, r: 130, tr: tier });
+        this.emit({ e: 'sk', k: sk.vk || sk.id, id: p.id, x: p.x, y: p.y, a, r: 130, tr: tier });
         break;
       case 'barrier':
         p.shield = p.maxHp * Math.min(0.8, sk.pct + (rank - 1) * 0.006);
         p.shieldT = sk.dur * (1 + 0.05 * tb);
-        this.emit({ e: 'sk', k: sk.id, id: p.id, x: p.x, y: p.y, a, r: 70, tr: tier });
+        this.emit({ e: 'sk', k: sk.vk || sk.id, id: p.id, x: p.x, y: p.y, a, r: 70, tr: tier });
         break;
       case 'meteor': {
         const d = clamp(Number(dist) || sk.range * 0.6, 60, sk.range);
@@ -587,7 +587,7 @@ class World {
         if (dc > lim) { nx *= lim / dc; ny *= lim / dc; }
         this.walkLine(p, nx, ny); nx = p.x; ny = p.y;
         p.invuln = Math.max(p.invuln, sk.invuln || 0);
-        this.emit({ e: 'blink', id: p.id, x: sx, y: sy, x2: nx, y2: ny, k: sk.id, tr: tier });
+        this.emit({ e: 'blink', id: p.id, x: sx, y: sy, x2: nx, y2: ny, k: sk.vk || sk.id, tr: tier });
         if (sk.blast && hyp(sx, sy) >= C.SAFE_RADIUS) {           // « Saut de recul » : explosion au point de départ
           this.emit({ e: 'boom', x: sx, y: sy, r: sk.blast, k: 'shell' });
           for (const t of this.targetsFor(p)) {
@@ -616,7 +616,7 @@ class World {
         }
         this.walkLine(p, nx, ny);
         p.invuln = Math.max(p.invuln, sk.invuln || 0);
-        this.emit({ e: 'blink', id: p.id, x: sx, y: sy, x2: p.x, y2: p.y, k: sk.id });
+        this.emit({ e: 'blink', id: p.id, x: sx, y: sy, x2: p.x, y2: p.y, k: sk.vk || sk.id });
         break;
       }
       default: break;

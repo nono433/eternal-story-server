@@ -824,7 +824,16 @@ class StoryWorld extends World {
 
   castSkill(p, idx, dist) {
     const before = p.cds[idx];
-    super.castSkill(p, idx, dist);
+    // compétences d'histoire : débloquées par le niveau d'histoire (pas par le niveau ni les points des arènes)
+    const sk = p.storyKit()[idx];
+    if (!sk) return;
+    const rank = R.storySkillRank(p.story.lvl, idx);
+    if (!rank) return p.send({ t: 'note', m: `« ${sk.name} » se débloque au niveau d'histoire ${R.STORY_SLOT_UNLOCK[idx]}.` });
+    if (p.kit[idx] !== sk) p.kit = p.storyKit();
+    const sv = { skills: p.skills, level: p.level };
+    p.skills = { [sk.id]: rank };
+    p.level = 9999;   // la vérification du niveau des arènes ne s'applique pas ici
+    try { super.castSkill(p, idx, dist); } finally { p.skills = sv.skills; p.level = sv.level; }
     if (p.cds[idx] > before) p.ult = Math.min(100, p.ult + R.STORY.ultSkill);
   }
 
