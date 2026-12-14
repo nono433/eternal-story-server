@@ -466,6 +466,12 @@ for (const q of SIDE_QUESTS) Object.assign(q, pickText(TEXT.SIDE[q.id]));
 for (const k of Object.keys(CHAT)) delete CHAT[k];
 Object.assign(CHAT, TEXT.CHAT);
 const CHAPTER_TEXT = { 2: TEXT.CHAPTER2 };   // chapitres suivants : ajouter ici (3: TEXT.CHAPTER3, ...)
+const CHAPTER_NAMES = { 1: 'Le Gardien oublié', 2: 'Le Seigneur des Lames' };
+/** Titre affiché en haut à gauche : « Chapitre 1 - Le Gardien oublié », puis « Portes résiduelles » pour la suite rejouable. */
+function chapterName(stage) {
+  stage = Math.max(1, stage | 0);
+  return CHAPTER_NAMES[stage] ? `Chapitre ${stage}  -  ${CHAPTER_NAMES[stage]}` : `Portes résiduelles  -  manche ${stage - Object.keys(CHAPTER_NAMES).length}`;
+}
 const _mcache = {};
 /** Missions de l'étape (chapitre) : le chapitre 1, puis les chapitres écrits, puis les Portes résiduelles rejouables. */
 function missionsFor(stage) {
@@ -486,4 +492,4 @@ const chapterDone = (stage) => byStage(TEXT.CHAPTER_DONE, stage);
 function whisper(stage, mi) { const l = byStage(TEXT.WHISPERS, stage); return l[Math.min(mi | 0, l.length - 1)] || null; }
 
 const CITY = { doors: DOORS, rooms: ROOMS, walk: WALK, lots: LOTS, bounds: [BX0, BY0, BX1, BY1], k: K };
-module.exports = { ROOMS, DOORS, K, CITY_R, GATE, NPCS, MISSIONS, SIDE_QUESTS, CHAT, CITY, buildObstacles, walkAt, TEXT, missionsFor, nextStageLines, chapterDone, whisper };
+module.exports = { ROOMS, DOORS, K, CITY_R, GATE, NPCS, MISSIONS, SIDE_QUESTS, CHAT, CITY, buildObstacles, walkAt, TEXT, missionsFor, nextStageLines, chapterDone, whisper, chapterName };

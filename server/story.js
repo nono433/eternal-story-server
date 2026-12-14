@@ -521,7 +521,7 @@ class StoryWorld extends World {
       t: 'story', night: isNight() ? 1 : 0, mk: this.curMount(p), mo: this.ownedMounts(p).length,
       ch: CHESTS.filter((c) => !(S.chests || []).includes(c.id) && hyp(p.x - c.x, p.y - c.y) < 1500).map((c) => [c.x, c.y]), chn: (S.chests || []).length, cht: CHESTS.length,
       fts: SHRINES.map((s, i) => ({ i, n: s.n, x: s.x, y: s.y, u: (S.fts || []).includes(s.id) ? 1 : 0 })),
-      diff: S.diff == null ? 1 : S.diff | 0, mount: S.mount | 0, gold: S.gold | 0, lvl: S.lvl, xp: Math.floor(S.xp), xpn: R.storyXpToNext(S.lvl), stage: S.stage, wpn: S.wpn, cls: S.cls,
+      diff: S.diff == null ? 1 : S.diff | 0, mount: S.mount | 0, gold: S.gold | 0, lvl: S.lvl, xp: Math.floor(S.xp), xpn: R.storyXpToNext(S.lvl), stage: S.stage, wpn: S.wpn, cls: S.cls, chap: City.chapterName(S.stage),
       mi: S.mi | 0, qt, qo, qx, qy, qr, qn, sq, sqn: (this.side || this.q.state !== 'idle') ? [] : sqn, left: this.monsters.size,
       tr: S.tree || {}, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp), tpm: ST.pointsTotal(S.lvl, S.bonusTp), tree: (full || p._treeCls !== S.cls) ? (p._treeCls = S.cls, ST.clientInfo(S.cls)) : undefined,
       npcs: full ? City.NPCS.map((n) => ({ id: n.id, name: n.name, role: n.role, x: n.x, y: n.y, skin: n.skin, a: n.a })) : undefined,
