@@ -282,7 +282,7 @@ function handleGameMessage(conn, m) {
     case 'sdash': return world.mode === 'story' ? world.shadowStep(p) : undefined;
     case 'ktest': if (process.env.EA_TEST && world.mode === 'story') { for (const mm of [...world.monsters.values()]) if (!mm.dead) world.killMonster(mm, p); } return;   // test automatique uniquement : élimine les ennemis présents
     case 'tptest': if (process.env.EA_TEST && world.mode === 'story' && Number.isFinite(m.x) && Number.isFinite(m.y)) { p.x = m.x; p.y = m.y; } return;   // test automatique uniquement
-    case 'stree': return world.mode === 'story' && typeof m.id === 'string' ? world.buyTree(p, m.id.slice(0, 8), m.n) : undefined;
+    case 'stree': return world.mode === 'story' && typeof m.id === 'string' ? world.buyTree(p, m.id.slice(0, 16), m.n) : undefined;
     case 'strespec': return world.mode === 'story' ? world.respecTree(p) : undefined;
     case 'ssave': try { p.save(); } catch (e) { console.error(e); } return;   // le jeu demande d'enregistrer tout de suite (fermeture)
     case 'sslot': return world.mode === 'story' ? world.switchSlot(p, m.i | 0) : undefined;

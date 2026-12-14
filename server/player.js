@@ -180,7 +180,7 @@ class Player {
       sqd: Array.isArray(so.sqd) ? so.sqd.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 20)) : [],   // quêtes annexes terminées
       sqa: typeof so.sqa === 'string' ? so.sqa.slice(0, 20) : '',   // contrat pris à la guilde (un seul à la fois)   // mission en cours (groupe d'ennemis atteint)
     };
-    this.story.tree = ST.sanitize(so.tree, this.story.lvl, this.story.bonusTp);   // arbre de progression de l'histoire (rangs par nœud)
+    this.story.tree = ST.sanitize(so.tree, this.story.lvl, this.story.bonusTp, this.story.cls);   // arbre de SA classe (les points d'un autre arbre sont rendus)   // arbre de progression de l'histoire (rangs par nœud)
   }
 
   /** Ce qui est enregistré dans la base : les 3 emplacements. */
@@ -277,7 +277,7 @@ class Player {
     this.ammo = this.wst.mag;
     this.maxHp = this.st.maxHp;
     const cp = this.cl.passive;
-    this.pas = { ...cp, dmgTaken: (cp.dmgTaken || 1) * (1 - Math.min(tb.dmgRed, 0.5)), xp: 1 + tb.xp, gold: 1, energyRegen: (cp.energyRegen || 1) * 1.4 * (1 + tb.energyRegen), skillCost: (cp.skillCost || 1) * (1 - Math.min(tb.skillCost, 0.5)), farDmg: cp.farDmg || 1, farDist: cp.farDist || 320, dmgPct: tb.dmgPct, regen: tb.regen };
+    this.pas = { ...cp, dmgTaken: (cp.dmgTaken || 1) * (1 - Math.min(tb.dmgRed, 0.5)), xp: 1 + tb.xp, gold: 1, energyRegen: (cp.energyRegen || 1) * 1.4 * (1 + tb.energyRegen), skillCost: (cp.skillCost || 1) * (1 - Math.min(tb.skillCost, 0.5)), farDmg: cp.farDmg || 1, farDist: cp.farDist || 320, dmgPct: tb.dmgPct, regen: tb.regen, heal: tb.heal, range: tb.range, heavy: tb.heavy, fin: tb.fin };
     this.def = this.st.def;
     this.vis = [R.WEAPON_IDS.indexOf('none'), 0, -1, -1, -1, -1];
     if (this.hp > this.maxHp) this.hp = this.maxHp;
