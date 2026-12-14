@@ -335,7 +335,7 @@ class Player {
   me() {
     return {
       sy: { lvl: this.story.lvl, stage: this.story.stage, wpn: this.story.wpn, cls: this.story.cls },
-      ssk: this.inStory ? { k: this.storyKit().map((sk) => sk.id), n: this.storyKit().map((sk) => sk.name), d: this.storyKit().map((sk) => sk.desc), c: this.storyKit().map((sk) => sk.cd), u: R.STORY_SLOT_UNLOCK, r: this.storyRanks() } : undefined,
+      ssk: this.inStory ? { k: this.storyKit().map((sk) => sk.id), n: this.storyKit().map((sk) => sk.name), d: this.storyKit().map((sk) => sk.desc), c: this.storyKit().map((sk) => sk.cd), e: this.storyKit().map((sk) => sk.cost), u: R.STORY_SLOT_UNLOCK, r: this.storyRanks() } : undefined,
       id: this.id, name: this.name, level: this.level, xp: Math.floor(this.xp), xpn: R.xpToNext(this.level),
       gold: this.gold, crystals: this.crystals, materials: this.materials, stones: this.stones, relics: this.relics,
       potions: this.potions, adren: this.adren, plates: this.plates, rations: this.rations, drinks: this.drinks, sp: this.skillPoints, skills: this.skills,

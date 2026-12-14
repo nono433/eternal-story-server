@@ -203,48 +203,48 @@ const NEW_SKILLS = [
 ];
 // ---------- Compétences du mode histoire ----------
 // Chaque classe d'histoire a 7 compétences qui se débloquent toutes seules avec le niveau d'histoire
-// (pas de point à dépenser) et se renforcent en montant de niveau. vk = effet visuel du client à réutiliser.
+// (pas de point à dépenser) et se renforcent en montant de niveau. Le client dessine un effet propre à chaque compétence (identifiant « st_... »).
 const STORY_SLOT_UNLOCK = [1, 3, 5, 8, 11, 14, 18];
 const STORY_SKILLS = {
   tank: [
-    { id: 'st_quake', name: 'Onde sismique', cd: 7, cost: 20, kind: 'circle', radius: 240, mult: 2.0, stun: 0.6, kb: 260, desc: 'Frappe le sol : blesse et étourdit les ennemis autour de toi.' },
-    { id: 'st_charge', name: 'Charge du bélier', cd: 9, cost: 22, kind: 'lunge', dist: 320, width: 70, mult: 1.8, stun: 0.9, invuln: 0.25, desc: 'Fonce droit devant : frappe et étourdit tout sur ton passage.' },
-    { id: 'st_roar', name: 'Cri du titan', cd: 20, cost: 25, kind: 'warcry', vk: 'warcry', dur: 7, red: 0.35, atk: 0.2, desc: '-35 % de dégâts subis et +20 % d\'attaque pendant 7 s.' },
-    { id: 'st_axe', name: 'Hache volante', cd: 7, cost: 24, kind: 'proj', vk: 'javelin', range: 650, speed: 950, r: 18, mult: 2.4, pr: 'javelin', pierce: true, stun: 0.5, desc: 'Lance une hache qui traverse les ennemis.' },
-    { id: 'st_stone', name: 'Peau de roc', cd: 22, cost: 30, kind: 'barrier', vk: 'barrier', dur: 8, pct: 0.3, desc: 'Un bouclier de pierre absorbe 30 % de tes PV en dégâts pendant 8 s.' },
-    { id: 'st_fury', name: 'Furie', cd: 26, cost: 30, kind: 'buff', vk: 'rage', dur: 8, atk: 0.45, spd: 15, desc: '+45 % d\'attaque pendant 8 s.' },
-    { id: 'st_sky', name: 'Colère du ciel', cd: 18, cost: 45, kind: 'meteor', range: 600, radius: 260, delay: 0.8, mult: 5.0, fx: 'meteor', desc: 'Un météore s\'écrase sur la zone visée.' },
+    { id: 'st_quake', name: 'Onde sismique', cd: 7, cost: 20, kind: 'circle', radius: 240, mult: 3.6, stun: 0.6, kb: 260, desc: 'Frappe le sol : blesse et étourdit les ennemis autour de toi.' },
+    { id: 'st_charge', name: 'Charge du bélier', cd: 9, cost: 22, kind: 'lunge', dist: 320, width: 80, mult: 3.2, stun: 0.9, invuln: 0.25, desc: 'Fonce droit devant : frappe et étourdit tout sur ton passage.' },
+    { id: 'st_roar', name: 'Cri du titan', cd: 20, cost: 25, kind: 'warcry', dur: 7, red: 0.35, atk: 0.2, desc: '-35 % de dégâts subis et +20 % d\'attaque pendant 7 s.' },
+    { id: 'st_axe', name: 'Hache volante', cd: 7, cost: 24, kind: 'proj', range: 650, speed: 950, r: 18, mult: 3.8, pr: 'javelin', pierce: true, stun: 0.5, desc: 'Lance une hache qui traverse les ennemis.' },
+    { id: 'st_stone', name: 'Peau de roc', cd: 22, cost: 30, kind: 'barrier', dur: 8, pct: 0.3, desc: 'Un bouclier de pierre absorbe 30 % de tes PV en dégâts pendant 8 s.' },
+    { id: 'st_fury', name: 'Furie', cd: 26, cost: 30, kind: 'buff', dur: 8, atk: 0.45, spd: 15, desc: '+45 % d\'attaque pendant 8 s.' },
+    { id: 'st_sky', name: 'Colère du ciel', cd: 18, cost: 45, kind: 'meteor', range: 600, radius: 260, delay: 0.8, mult: 9.0, fx: 'meteor', desc: 'Un météore s\'écrase sur la zone visée.' },
   ],
   mage: [
-    { id: 'st_bolts', name: 'Traits d\'arcane', cd: 4, cost: 18, kind: 'proj', vk: 'salvo', range: 720, speed: 900, r: 12, aoe: 70, mult: 1.3, count: 3, spread: 0.2, pr: 'bolt', desc: 'Trois traits d\'arcane explosifs en éventail.' },
-    { id: 'st_frost', name: 'Nova de givre', cd: 9, cost: 28, kind: 'circle', vk: 'frost', radius: 250, mult: 1.8, slow: 0.45, slowT: 3, desc: 'Une onde de glace blesse et ralentit les ennemis autour de toi.' },
+    { id: 'st_bolts', name: 'Traits d\'arcane', cd: 4, cost: 18, kind: 'proj', range: 720, speed: 900, r: 12, aoe: 70, mult: 1.6, count: 3, spread: 0.2, pr: 'bolt', desc: 'Trois traits d\'arcane explosifs en éventail.' },
+    { id: 'st_frost', name: 'Nova de givre', cd: 9, cost: 28, kind: 'circle', radius: 250, mult: 2.8, slow: 0.45, slowT: 3, desc: 'Une onde de glace blesse et ralentit les ennemis autour de toi.' },
     { id: 'st_blink', name: 'Pas de l\'ombre', cd: 8, cost: 18, kind: 'blink', dist: 320, invuln: 0.35, desc: 'Te téléporte vers l\'endroit visé.' },
-    { id: 'st_fire', name: 'Boule de feu', cd: 6, cost: 30, kind: 'proj', vk: 'fireball', range: 820, speed: 760, r: 18, aoe: 140, mult: 3.2, pr: 'fireball', desc: 'Une boule de feu qui explose à l\'impact.' },
-    { id: 'st_mana', name: 'Bouclier de mana', cd: 22, cost: 30, kind: 'barrier', vk: 'barrier', dur: 8, pct: 0.3, desc: 'Un bouclier magique absorbe 30 % de tes PV en dégâts pendant 8 s.' },
-    { id: 'st_surge', name: 'Surcharge arcanique', cd: 26, cost: 30, kind: 'buff', vk: 'rage', dur: 8, atk: 0.45, spd: 10, desc: '+45 % d\'attaque pendant 8 s.' },
-    { id: 'st_comet', name: 'Pluie de comètes', cd: 16, cost: 45, kind: 'meteor', range: 650, radius: 260, delay: 0.8, mult: 5.2, fx: 'meteor', desc: 'Des comètes s\'abattent sur la zone visée.' },
+    { id: 'st_fire', name: 'Boule de feu', cd: 6, cost: 30, kind: 'proj', range: 820, speed: 760, r: 18, aoe: 140, mult: 4.6, pr: 'fireball', desc: 'Une boule de feu qui explose à l\'impact.' },
+    { id: 'st_mana', name: 'Bouclier de mana', cd: 22, cost: 30, kind: 'barrier', dur: 8, pct: 0.3, desc: 'Un bouclier magique absorbe 30 % de tes PV en dégâts pendant 8 s.' },
+    { id: 'st_surge', name: 'Surcharge arcanique', cd: 26, cost: 30, kind: 'buff', dur: 8, atk: 0.45, spd: 10, desc: '+45 % d\'attaque pendant 8 s.' },
+    { id: 'st_comet', name: 'Pluie de comètes', cd: 16, cost: 45, kind: 'meteor', range: 650, radius: 260, delay: 0.8, mult: 9.0, fx: 'meteor', desc: 'Des comètes s\'abattent sur la zone visée.' },
   ],
   archer: [
-    { id: 'st_volley', name: 'Volée', cd: 5, cost: 22, kind: 'proj', vk: 'volley', range: 780, speed: 1000, r: 9, mult: 1.1, count: 5, spread: 0.15, pr: 'arrow', pierce: true, desc: 'Cinq flèches perçantes en éventail.' },
+    { id: 'st_volley', name: 'Volée', cd: 5, cost: 22, kind: 'proj', range: 780, speed: 1000, r: 9, mult: 1.3, count: 5, spread: 0.15, pr: 'arrow', pierce: true, desc: 'Cinq flèches perçantes en éventail.' },
     { id: 'st_leap', name: 'Bond arrière', cd: 9, cost: 20, kind: 'blink', dist: 300, back: true, invuln: 0.3, slow: 0.4, slowT: 2, slowR: 210, desc: 'Bondit en arrière et ralentit les ennemis proches.' },
-    { id: 'st_snipe', name: 'Flèche perçante', cd: 9, cost: 28, kind: 'proj', vk: 'snipe', range: 1100, speed: 1500, r: 10, mult: 4.5, pr: 'arrow', pierce: true, crit: true, desc: 'Une flèche à très longue portée : coup critique garanti.' },
-    { id: 'st_trap', name: 'Piège de glace', cd: 11, cost: 25, kind: 'circle', vk: 'frost', radius: 230, mult: 1.4, slow: 0.5, slowT: 3, desc: 'Gèle le sol autour de toi : blesse et ralentit les ennemis.' },
-    { id: 'st_focus', name: 'Œil de faucon', cd: 24, cost: 30, kind: 'buff', vk: 'rage', dur: 8, atk: 0.4, spd: 20, desc: '+40 % d\'attaque pendant 8 s.' },
+    { id: 'st_snipe', name: 'Flèche perçante', cd: 9, cost: 28, kind: 'proj', range: 1100, speed: 1500, r: 10, mult: 5.5, pr: 'arrow', pierce: true, crit: true, desc: 'Une flèche à très longue portée : coup critique garanti.' },
+    { id: 'st_trap', name: 'Piège de glace', cd: 11, cost: 25, kind: 'circle', radius: 230, mult: 2.4, slow: 0.5, slowT: 3, desc: 'Gèle le sol autour de toi : blesse et ralentit les ennemis.' },
+    { id: 'st_focus', name: 'Œil de faucon', cd: 24, cost: 30, kind: 'buff', dur: 8, atk: 0.4, spd: 20, desc: '+40 % d\'attaque pendant 8 s.' },
     { id: 'st_bandage', name: 'Bandage', cd: 24, cost: 35, kind: 'heal', pct: 0.3, desc: 'Rend 30 % de tes PV.' },
-    { id: 'st_rain', name: 'Pluie de flèches', cd: 14, cost: 40, kind: 'meteor', range: 650, radius: 250, delay: 0.6, mult: 4.2, fx: 'rain', desc: 'Une pluie de flèches s\'abat sur la zone visée.' },
+    { id: 'st_rain', name: 'Pluie de flèches', cd: 14, cost: 40, kind: 'meteor', range: 650, radius: 250, delay: 0.6, mult: 7.0, fx: 'rain', desc: 'Une pluie de flèches s\'abat sur la zone visée.' },
   ],
   support: [
-    { id: 'st_light', name: 'Éclats de lumière', cd: 4, cost: 16, kind: 'proj', vk: 'salvo', range: 700, speed: 850, r: 12, aoe: 60, mult: 1.0, count: 3, spread: 0.18, pr: 'bolt', desc: 'Trois éclats de lumière en éventail.' },
-    { id: 'st_prayer', name: 'Prière de soin', cd: 14, cost: 30, kind: 'heal', pct: 0.35, desc: 'Rend 35 % de tes PV.' },
-    { id: 'st_halo', name: 'Halo sacré', cd: 9, cost: 25, kind: 'circle', radius: 260, mult: 1.5, slow: 0.35, slowT: 2, desc: 'Un cercle de lumière blesse et ralentit les ennemis autour de toi.' },
-    { id: 'st_ward', name: 'Bénédiction', cd: 20, cost: 30, kind: 'barrier', vk: 'barrier', dur: 8, pct: 0.3, desc: 'Une protection divine absorbe 30 % de tes PV en dégâts pendant 8 s.' },
+    { id: 'st_light', name: 'Éclats de lumière', cd: 4, cost: 16, kind: 'proj', range: 700, speed: 850, r: 12, aoe: 60, mult: 1.3, count: 3, spread: 0.18, pr: 'bolt', desc: 'Trois éclats de lumière en éventail.' },
+    { id: 'st_prayer', name: 'Prière de soin', cd: 14, cost: 30, kind: 'heal', pct: 0.35, party: 650, desc: 'Rend 35 % de leurs PV à toi et à tes alliés proches.' },
+    { id: 'st_halo', name: 'Halo sacré', cd: 9, cost: 25, kind: 'circle', radius: 260, mult: 2.6, slow: 0.35, slowT: 2, desc: 'Un cercle de lumière blesse et ralentit les ennemis autour de toi.' },
+    { id: 'st_ward', name: 'Bénédiction', cd: 20, cost: 30, kind: 'barrier', dur: 8, pct: 0.3, desc: 'Une protection divine absorbe 30 % de tes PV en dégâts pendant 8 s.' },
     { id: 'st_step', name: 'Pas de lumière', cd: 8, cost: 18, kind: 'blink', dist: 300, invuln: 0.35, desc: 'Te téléporte vers l\'endroit visé.' },
-    { id: 'st_hymn', name: 'Hymne de courage', cd: 22, cost: 30, kind: 'warcry', vk: 'warcry', dur: 8, red: 0.3, atk: 0.25, desc: '-30 % de dégâts subis et +25 % d\'attaque pendant 8 s.' },
-    { id: 'st_judge', name: 'Jugement', cd: 16, cost: 45, kind: 'meteor', range: 620, radius: 260, delay: 0.7, mult: 4.6, fx: 'meteor', desc: 'Une colonne de lumière frappe la zone visée.' },
+    { id: 'st_hymn', name: 'Hymne de courage', cd: 22, cost: 30, kind: 'warcry', dur: 8, red: 0.3, atk: 0.25, desc: '-30 % de dégâts subis et +25 % d\'attaque pendant 8 s.' },
+    { id: 'st_judge', name: 'Jugement', cd: 16, cost: 45, kind: 'meteor', range: 620, radius: 260, delay: 0.7, mult: 7.5, fx: 'meteor', desc: 'Une colonne de lumière frappe la zone visée.' },
   ],
 };
-/** Rang d'une compétence d'histoire : 1 au déblocage, +1 tous les 2 niveaux d'histoire. */
-const storySkillRank = (lvl, slot) => ((lvl | 0) < STORY_SLOT_UNLOCK[slot] ? 0 : 1 + Math.floor(((lvl | 0) - STORY_SLOT_UNLOCK[slot]) / 2));
+/** Rang d'une compétence d'histoire : 1 au déblocage, +1 tous les 3 niveaux d'histoire (+10 % d'efficacité par rang). */
+const storySkillRank = (lvl, slot) => ((lvl | 0) < STORY_SLOT_UNLOCK[slot] ? 0 : 1 + Math.floor(((lvl | 0) - STORY_SLOT_UNLOCK[slot]) / 3));
 const SKILL_DEFS = {};
 for (const sk of SKILLS) SKILL_DEFS[sk.id] = sk;
 for (const sk of NEW_SKILLS) SKILL_DEFS[sk.id] = sk;

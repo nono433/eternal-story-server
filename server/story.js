@@ -834,6 +834,15 @@ class StoryWorld extends World {
     p.skills = { [sk.id]: rank };
     p.level = 9999;   // la vérification du niveau des arènes ne s'applique pas ici
     try { super.castSkill(p, idx, dist); } finally { p.skills = sv.skills; p.level = sv.level; }
+    // Prière de soin : soigne aussi les alliés proches (à plusieurs)
+    if (sk.party && p.cds[idx] > before && this.multi) {
+      for (const q of this.players.values()) {
+        if (q === p || !q.alive || hyp(q.x - p.x, q.y - p.y) > sk.party) continue;
+        q.hp = Math.min(q.maxHp, q.hp + q.maxHp * sk.pct * (1 + (p.pas.heal || 0)));
+        q.dirty = true; q.meDirty = true;
+        this.emit({ e: 'heal', id: q.id, x: q.x, y: q.y, tr: 1, k: sk.id });
+      }
+    }
     if (p.cds[idx] > before) p.ult = Math.min(100, p.ult + R.STORY.ultSkill);
   }
 
