@@ -767,7 +767,7 @@ class StoryWorld extends World {
     p.mLast = this.time;
     p.mCd = def.t;
     p.mBuf = null;
-    this.emit({ e: 'mel', id: p.id, x: p.x, y: p.y, a: p.aim, bo: def.bolt ? def.range : 0, c: heavy ? 9 : step, w: R.STORY_WEAPON_IDS.indexOf(p.story.wpn), f: def.fin ? 1 : 0, sp: def.spin ? 1 : 0, ar: def.arrow ? 1 : 0, n: hits, ct: counter ? 1 : 0 });
+    this.emit({ e: 'mel', id: p.id, x: p.x, y: p.y, a: p.aim, bo: def.bolt ? def.range : 0, c: heavy ? 9 : step, w: R.STORY_WEAPON_IDS.indexOf(p.story.wpn), f: def.fin ? 1 : 0, sp: def.spin ? 1 : 0, ar: def.arrow ? 1 : 0, n: hits, ct: counter ? 1 : 0, k: p.story.cls });
   }
 
   /** Esquive parfaite : l'attaque ennemie arrive au tout début de l'esquive. */
