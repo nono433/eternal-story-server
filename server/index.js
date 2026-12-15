@@ -284,6 +284,7 @@ function handleGameMessage(conn, m) {
     case 'motest': if (process.env.EA_TEST && world.mode === 'story') { p.story.mount = 1; p.story.mo = ['wolf', 'golem']; p.story.mk = m.k || 'kitsune'; if (p.riding) { p.rideKind = p.story.mk; p.dirty = true; } } return;   // test automatique uniquement
     case 'ctest': if (process.env.EA_TEST && world.mode === 'story') { world.pendingChoice = { gm: 150, mxp: 60, title: 'Test' }; world.offerChoice(p); } return;   // test automatique uniquement
     case 'sdash': return world.mode === 'story' ? world.shadowStep(p) : undefined;
+    case 'bhit': if (process.env.EA_TEST && world.mode === 'story' && world.boss && !world.boss.dead) { world.boss.hp = Math.max(1, world.boss.maxHp * (Number(m.f) || 0.5)); world.boss.dirty = true; } return;   // test automatique uniquement : vie du boss
     case 'ktest': if (process.env.EA_TEST && world.mode === 'story') { for (const mm of [...world.monsters.values()]) if (!mm.dead) world.killMonster(mm, p); } return;   // test automatique uniquement : élimine les ennemis présents
     case 'tptest': if (process.env.EA_TEST && world.mode === 'story' && Number.isFinite(m.x) && Number.isFinite(m.y)) { p.x = m.x; p.y = m.y; } return;   // test automatique uniquement
     case 'stree': return world.mode === 'story' && typeof m.id === 'string' ? world.buyTree(p, m.id.slice(0, 16), m.n) : undefined;
