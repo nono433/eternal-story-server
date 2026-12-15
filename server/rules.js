@@ -925,6 +925,109 @@ const MONSTERS = {
       ] },
     ],
   },
+  // ===================== Chapitres 3 à 5 : nouveaux ennemis et Gardiens =====================
+  s_onryo: {
+    name: 'Onryō', tier: 'normal', story: true, hpM: 0.35, atkM: 1.05, defM: 0.4, speed: 200, r: 20, aggro: 2000, dodger: 0.3, ghost: true,
+    xpM: 1.6, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'grasp', shape: 'cone', range: 80, arc: 100, wind: 0.45, rec: 0.4, cd: 2.0, mult: 1.0 },
+      { id: 'glide', shape: 'lunge', range: 420, minRange: 140, wind: 0.5, rec: 0.6, cd: 4.5, mult: 1.4, dist: 360, dur: 0.3 },
+      { id: 'wail',  shape: 'circle', radius: 150, range: 110, wind: 0.6, rec: 0.8, cd: 7, mult: 1.5, danger: true },
+    ],
+  },
+  s_armure: {
+    name: 'Armure possédée', tier: 'elite', story: true, hpM: 1.5, atkM: 1.6, defM: 2.2, speed: 135, r: 32, aggro: 2000,
+    xpM: 5, goldM: 0, drop: 0, maxRar: 0, affix: 'armored',
+    abilities: [
+      { id: 'sweep', shape: 'cone', range: 115, arc: 160, wind: 0.75, rec: 0.4, cd: 3.4, mult: 1.5, then: 'sweep2' },
+      { id: 'sweep2', shape: 'cone', range: 120, arc: 170, wind: 0.6, rec: 1.0, cd: 3.4, mult: 1.6, chainOnly: true },
+      { id: 'iai',   shape: 'lunge', range: 460, minRange: 160, wind: 0.38, rec: 0.9, cd: 5.5, mult: 2.0, dist: 400, dur: 0.16, danger: true },
+      { id: 'stomp', shape: 'circle', radius: 180, range: 120, wind: 0.9, rec: 0.9, cd: 7, mult: 1.8 },
+    ],
+  },
+  s_ryujin: {
+    name: "Ryūjin, Dieu-dragon de l'orage", tier: 'boss', story: true, hpM: 15, atkM: 1.8, defM: 1.8, speed: 215, r: 85, aggro: 3200,
+    xpM: 18, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'bite',  shape: 'cone', range: 160, arc: 110, wind: 0.6, rec: 0.35, cd: 2.4, mult: 1.4, then: 'tail' },
+      { id: 'tail',  shape: 'circle', radius: 210, range: 170, wind: 0.55, rec: 0.8, cd: 2.4, mult: 1.4, chainOnly: true },
+      { id: 'bolts', shape: 'zone', range: 950, radius: 110, count: 5, scatter: 300, wind: 1.1, rec: 0.6, cd: 6, mult: 1.6 },
+      { id: 'breath', shape: 'proj', range: 820, minRange: 220, wind: 0.8, rec: 0.6, cd: 5.5, mult: 1.1, speed: 640, pr: 'shadow', count: 7, spread: 70 },
+    ],
+    phases: [
+      { at: 0.65, name: "Phase 2 : l'orage se lève", speed: 1.12, abilities: [
+        { id: 'bite',  shape: 'cone', range: 165, arc: 120, wind: 0.5, rec: 0.3, cd: 2.1, mult: 1.5, then: 'tail' },
+        { id: 'tail',  shape: 'circle', radius: 230, range: 180, wind: 0.48, rec: 0.7, cd: 2.1, mult: 1.5, chainOnly: true },
+        { id: 'dive',  shape: 'lunge', range: 640, minRange: 200, wind: 0.5, rec: 0.9, cd: 4.5, mult: 1.9, dist: 560, dur: 0.28, danger: true, then: 'tail' },
+        { id: 'bolts', shape: 'zone', range: 950, radius: 115, count: 8, scatter: 340, wind: 1.0, rec: 0.6, cd: 5.5, mult: 1.7 },
+        { id: 'breath', shape: 'proj', range: 840, minRange: 200, wind: 0.7, rec: 0.5, cd: 5, mult: 1.2, speed: 680, pr: 'shadow', count: 9, spread: 100 },
+      ] },
+      { at: 0.3, name: 'Phase 3 : colère du dieu-dragon', speed: 1.25, enrage: true, abilities: [
+        { id: 'bite',  shape: 'cone', range: 170, arc: 140, wind: 0.42, rec: 0.25, cd: 1.8, mult: 1.6, then: 'tail' },
+        { id: 'tail',  shape: 'circle', radius: 250, range: 190, wind: 0.42, rec: 0.6, cd: 1.8, mult: 1.6, chainOnly: true },
+        { id: 'dive',  shape: 'lunge', range: 680, minRange: 180, wind: 0.4, rec: 0.8, cd: 3.5, mult: 2.0, dist: 600, dur: 0.26, danger: true, then: 'tail' },
+        { id: 'tempest', shape: 'zone', range: 1000, radius: 120, count: 11, scatter: 400, wind: 0.95, rec: 0.6, cd: 6, mult: 1.9, danger: true },
+        { id: 'spirits', shape: 'summon', range: 900, wind: 1.0, rec: 0.6, cd: 15, minion: 's_onryo', count: 2 },
+      ] },
+    ],
+  },
+  s_gasha: {
+    name: 'Gashadokuro, Gardien des Ossements', tier: 'boss', story: true, hpM: 18, atkM: 1.9, defM: 2.0, speed: 150, r: 100, aggro: 3200,
+    xpM: 20, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'claw',  shape: 'cone', range: 190, arc: 120, wind: 0.75, rec: 0.4, cd: 2.8, mult: 1.5, then: 'claw2' },
+      { id: 'claw2', shape: 'cone', range: 195, arc: 130, wind: 0.6, rec: 0.9, cd: 2.8, mult: 1.6, chainOnly: true },
+      { id: 'slam',  shape: 'circle', radius: 240, range: 200, wind: 1.0, rec: 1.0, cd: 7, mult: 2.2, danger: true },
+      { id: 'bones', shape: 'zone', range: 950, radius: 120, count: 5, scatter: 280, wind: 1.2, rec: 0.6, cd: 6.5, mult: 1.6 },
+    ],
+    phases: [
+      { at: 0.65, name: "Phase 2 : l'armée des os", speed: 1.1, abilities: [
+        { id: 'claw',  shape: 'cone', range: 200, arc: 130, wind: 0.65, rec: 0.35, cd: 2.4, mult: 1.6, then: 'claw2' },
+        { id: 'claw2', shape: 'cone', range: 205, arc: 140, wind: 0.52, rec: 0.8, cd: 2.4, mult: 1.7, chainOnly: true },
+        { id: 'slam',  shape: 'circle', radius: 260, range: 210, wind: 0.85, rec: 0.9, cd: 6, mult: 2.3, danger: true },
+        { id: 'bones', shape: 'zone', range: 950, radius: 120, count: 7, scatter: 320, wind: 1.1, rec: 0.6, cd: 5.5, mult: 1.7 },
+        { id: 'skulls', shape: 'proj', range: 800, minRange: 220, wind: 0.8, rec: 0.6, cd: 5, mult: 1.2, speed: 560, pr: 'shadow', count: 6, spread: 80 },
+        { id: 'raise', shape: 'summon', range: 900, wind: 1.1, rec: 0.6, cd: 14, minion: 's_grunt', count: 3 },
+      ] },
+      { at: 0.3, name: 'Phase 3 : la faim du squelette', speed: 1.25, enrage: true, abilities: [
+        { id: 'claw',  shape: 'cone', range: 210, arc: 150, wind: 0.52, rec: 0.3, cd: 2.0, mult: 1.7, then: 'claw2' },
+        { id: 'claw2', shape: 'cone', range: 215, arc: 160, wind: 0.42, rec: 0.3, cd: 2.0, mult: 1.7, then: 'slam', chainOnly: true },
+        { id: 'slam',  shape: 'circle', radius: 290, range: 220, wind: 0.6, rec: 0.9, cd: 2.0, mult: 2.4, danger: true, chainOnly: true },
+        { id: 'grab',  shape: 'lunge', range: 600, minRange: 200, wind: 0.55, rec: 0.9, cd: 4.5, mult: 2.0, dist: 480, dur: 0.32, danger: true },
+        { id: 'ossuary', shape: 'zone', range: 1000, radius: 125, count: 10, scatter: 380, wind: 1.0, rec: 0.6, cd: 6, mult: 1.9 },
+        { id: 'skulls', shape: 'proj', range: 820, minRange: 200, wind: 0.65, rec: 0.5, cd: 4.5, mult: 1.3, speed: 620, pr: 'shadow', count: 10, spread: 130 },
+      ] },
+    ],
+  },
+  s_reine: {
+    name: 'Yomi, Reine des Ombres', tier: 'boss', story: true, hpM: 17, atkM: 2.0, defM: 1.8, speed: 210, r: 46, aggro: 3200, dodger: 0.12,
+    xpM: 22, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'veil',  shape: 'cone', range: 140, arc: 120, wind: 0.5, rec: 0.3, cd: 2.2, mult: 1.4, then: 'veil2' },
+      { id: 'veil2', shape: 'circle', radius: 170, range: 140, wind: 0.45, rec: 0.7, cd: 2.2, mult: 1.4, chainOnly: true },
+      { id: 'orbs',  shape: 'proj', range: 820, minRange: 200, wind: 0.7, rec: 0.5, cd: 4.2, mult: 1.1, speed: 600, pr: 'shadow', count: 7, spread: 90 },
+      { id: 'sigils', shape: 'zone', range: 900, radius: 110, count: 4, scatter: 260, wind: 1.0, rec: 0.6, cd: 6, mult: 1.6 },
+      { id: 'step',  shape: 'lunge', range: 560, minRange: 180, wind: 0.42, rec: 0.8, cd: 4.5, mult: 1.8, dist: 480, dur: 0.18, danger: true, then: 'veil2' },
+    ],
+    phases: [
+      { at: 0.65, name: 'Phase 2 : la cour des spectres', speed: 1.12, abilities: [
+        { id: 'veil',  shape: 'cone', range: 145, arc: 130, wind: 0.42, rec: 0.25, cd: 2.0, mult: 1.5, then: 'veil2' },
+        { id: 'veil2', shape: 'circle', radius: 185, range: 150, wind: 0.4, rec: 0.6, cd: 2.0, mult: 1.5, chainOnly: true },
+        { id: 'orbs',  shape: 'proj', range: 840, minRange: 180, wind: 0.6, rec: 0.45, cd: 3.8, mult: 1.2, speed: 640, pr: 'shadow', count: 11, spread: 140 },
+        { id: 'sigils', shape: 'zone', range: 950, radius: 115, count: 7, scatter: 320, wind: 0.95, rec: 0.6, cd: 5.5, mult: 1.7 },
+        { id: 'step',  shape: 'lunge', range: 600, minRange: 160, wind: 0.36, rec: 0.7, cd: 3.6, mult: 1.9, dist: 520, dur: 0.17, danger: true, then: 'veil2' },
+        { id: 'court', shape: 'summon', range: 900, wind: 1.0, rec: 0.6, cd: 13, minion: 's_onryo', count: 3 },
+      ] },
+      { at: 0.3, name: "Phase 3 : l'éclipse", speed: 1.28, enrage: true, abilities: [
+        { id: 'veil',  shape: 'cone', range: 150, arc: 160, wind: 0.36, rec: 0.2, cd: 1.7, mult: 1.6, then: 'veil2' },
+        { id: 'veil2', shape: 'circle', radius: 200, range: 160, wind: 0.34, rec: 0.5, cd: 1.7, mult: 1.6, chainOnly: true },
+        { id: 'step',  shape: 'lunge', range: 640, minRange: 150, wind: 0.3, rec: 0.6, cd: 2.8, mult: 2.0, dist: 540, dur: 0.16, danger: true, then: 'veil2' },
+        { id: 'eclipse', shape: 'circle', radius: 320, range: 260, wind: 0.85, rec: 1.0, cd: 8, mult: 2.4, danger: true },
+        { id: 'orbs',  shape: 'proj', range: 860, minRange: 160, wind: 0.5, rec: 0.4, cd: 3.5, mult: 1.3, speed: 700, pr: 'shadow', count: 13, spread: 170 },
+        { id: 'sigils', shape: 'zone', range: 1000, radius: 120, count: 10, scatter: 400, wind: 0.9, rec: 0.6, cd: 6, mult: 1.9, danger: true },
+      ] },
+    ],
+  },
 };
 // ---------- Zones de la plaine PvE ----------
 // Plus on s'éloigne du sanctuaire central, plus les monstres sont forts : le niveau dépend de la POSITION

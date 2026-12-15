@@ -173,6 +173,204 @@ const CHAPTER2 = {
   },
 };
 
+// Chapitre 3 — La route des tempêtes (étape 3) : Ryūjin, Gardien du troisième sceau.
+const RYUJIN = 'Ryūjin';
+const CHAPTER3 = {
+  m1: {
+    title: 'Les hommes au masque blanc', giver: 'akira',
+    intro: [
+      ['akira', "Chasseur ! J'ai deux nouvelles, une mauvaise et une pire. Laquelle d'abord ? ... La mauvaise : la tempête au-delà de Shirogane ne bouge plus. Depuis trois jours, elle tourne sur place."],
+      ['akira', "Les caravaniers jurent avoir vu un dragon dans les nuages. Un dragon ! Moi, je vends des nouvelles, pas des légendes... mais celle-là se vend toute seule."],
+      ['hero', "Et la pire ?"],
+      ['akira', "Des hommes au masque blanc posent des questions sur toi. Ils disent venir du Conseil du sanctuaire. Et pendant ce temps, des ombres envahissent le marché aux lanternes, comme si quelqu'un leur avait ouvert la porte."],
+    ],
+    obj: 'Chasser les ombres du marché aux lanternes',
+    outro: [
+      ['narr', "Sur un toit, un homme au masque blanc te regarde combattre. Quand le dernier soldat tombe, il note quelque chose dans un carnet, puis disparaît."],
+      ['akira', "Tu l'as vu aussi ? Un Éveillé du Conseil, qui laisse les ombres te tomber dessus sans lever le petit doigt. Il ne te protégeait pas. Il te mesurait."],
+      ['akira', "Écoute, je ne fais pas confiance aux gens qui portent des masques. Alors je vais faire ce que je sais faire : trouver des nouvelles. Je suis de ton côté, chasseur. Gratuitement, pour une fois."],
+      ['lina', "Akira a raison de se méfier. Le Conseil ne sort jamais du sanctuaire... sauf quand il a peur de perdre quelque chose. Va voir Mio : elle veut t'examiner depuis le duel de Raiden."],
+    ],
+    dlgx: {},
+  },
+  m2: {
+    title: "Le souvenir dans l'orage", giver: 'mira',
+    intro: [
+      ['mira', "Assieds-toi. ... Ta lumière a changé depuis le deuxième sceau. Elle pulse, comme un cœur. Et quand l'orage gronde au loin, elle pulse plus vite."],
+      ['mira', "Je ne sais pas ce que ça veut dire, et ça m'agace. Des ombres se sont réfugiées dans les ruelles de la pluie : elles fuient l'orage, elles aussi. Chasse-les. Je veux voir ce que fait ta lumière sous la pluie."],
+      ['hero', "Tu me prends pour une expérience, Mio ?"],
+      ['mira', "Je te prends pour un patient qui ne guérit pas comme les autres. Ce n'est pas pareil. Va."],
+    ],
+    obj: "Chasser les ombres réfugiées dans les ruelles de la pluie",
+    outro: [
+      ['narr', "Un éclair frappe la ruelle. Pendant une seconde, tout devient blanc, et tu n'es plus là."],
+      ['narr', "Tu es petit. Une femme te serre contre elle sous la pluie. Tu ne vois pas son visage, seulement ses mains, couvertes de la même lumière que les tiennes."],
+      ['Une femme', "Cours, mon petit. Ne regarde pas l'orage. Le dragon nous protège, mais il ne pourra pas tenir longtemps."],
+      ['narr', "Puis la ruelle revient. Il pleut. Mio te tient par l'épaule."],
+      ['mira', "Tu es resté immobile dix secondes, les yeux ouverts. ... Ta mère ? Alors tu avais une famille. Et le dragon de la tempête l'a connue."],
+      ['mira', "Kaito dit que la tempête descend vers la Porte. Si ce dragon vient, ne le combats pas seulement. Écoute-le aussi."],
+    ],
+    dlgx: {},
+  },
+  m3: {
+    title: "Le dieu-dragon de l'orage", giver: 'kaito',
+    intro: [
+      ['kaito', "Tu as vu le ciel ? La tempête a quitté Shirogane. Elle est au-dessus de la Porte, et elle tourne comme un tourbillon autour du torii."],
+      ['kaito', "Il y a des fantômes partout là-bas : des Onryō, des femmes en kimono blanc qui flottent. Ils traversent les coups, parfois. Si un coup passe à travers, ne t'acharne pas : recule et attends qu'il revienne."],
+      ['kaito', "Et le dragon... il vole bas, il crache de l'orage, et sa queue balaie tout autour de lui. Les cercles d'éclairs au sol, tu sors avant qu'ils tombent."],
+      ['hero', "Un dieu-dragon. Haruka va encore dire que je cherche les ennuis."],
+      ['kaito', "Haruka va dire que tu dois revenir. Moi aussi. C'est la troisième fois que je te le dis, alors fais-le."],
+    ],
+    obj: "Affronter Ryūjin, le dieu-dragon de l'orage, devant la Porte",
+    bossCine: [
+      ['narr', "Les nuages s'ouvrent au-dessus de la Porte. Un corps immense descend en spirale, couvert d'écailles couleur d'océan.", [0, -1250, 8, 0, -2350, 10]],
+      [RYUJIN, "Héritier. Il y a dix ans, j'ai caché une femme et son enfant dans mes nuages. Je n'ai pas pu les garder tous les deux.", [300, -1700, 4.5, 0, -2350, 6]],
+      ['hero', "Ma mère. Tu l'as connue."],
+      [RYUJIN, "Je garde le troisième sceau, et je garde ce qui reste de ta lignée. Si tu ne peux pas vaincre l'orage, tu ne pourras pas entendre ce qu'elle t'a laissé. Viens.", [-340, -1800, 5, 0, -2350, 6]],
+    ],
+    outro: [
+      ['narr', "Le dragon se pose au pied de la Porte. La pluie s'arrête d'un seul coup.", [0, -1500, 8, 0, -2350, 9]],
+      [RYUJIN, "Ta force grandit plus vite que je ne le craignais. Ta mère avait la même. Elle s'appelait Towa. C'était son nom, et c'est le tien.", [260, -1900, 3.5, 0, -2350, 5]],
+      ['hero', "Towa... Où est-elle ?"],
+      [RYUJIN, "Là où vont les héritiers qui refusent d'ouvrir les sceaux. Sous le monde. Si tu continues, tu la trouveras... et l'Abîme te trouvera aussi."],
+      ['narr', "Ryūjin se défait en pluie. Pour la première fois depuis des semaines, la route au-delà de Shirogane est dégagée.", [0, -1500, 8, 0, -2350, 9]],
+      [VOICE, "Troisième sceau brisé."],
+      [VOICE, "Tu as entendu ta mère ? Moi, je l'entends tous les jours. Elle est juste à côté de moi."],
+    ],
+    dlgx: { cine: 1 },
+  },
+};
+
+// Chapitre 4 — Les Masques de Cendre (étape 4) : Gashadokuro, Gardien du quatrième sceau.
+const GASHA = 'Gashadokuro';
+const CHAPTER4 = {
+  m1: {
+    title: 'Les Masques de Cendre', giver: 'lina',
+    intro: [
+      ['lina', "Tu es revenu. Bien. ... Je dois te dire quelque chose, et je n'aime pas ça. Une guilde est arrivée par la route de Shirogane, maintenant que l'orage est parti."],
+      ['lina', "On les appelle les Masques de Cendre. Leurs Éveillés sont plus forts que les nôtres, et personne ne sait d'où ils viennent. Le Conseil dit qu'ils sont dangereux. Pour une fois, je crois le Conseil."],
+      ['lina', "Ils ont lâché des ombres et des armures possédées dans le marché aux lanternes. Des armures vides qui marchent, chasseur. Elles encaissent comme des murs : frappe-les après leurs grands coups, pas avant."],
+      ['hero', "Et toi, Haruka ? Tu as peur de quoi, exactement ?"],
+      ['lina', "Qu'ils soient venus pour la même chose que le Conseil. Pour toi."],
+    ],
+    obj: 'Repousser les ombres et les armures possédées du marché aux lanternes',
+    outro: [
+      ['narr', "Dans les débris d'une armure, tu trouves un masque gris. À l'intérieur, il n'y a pas de visage : seulement de la cendre, encore tiède."],
+      ['lina', "De la cendre d'Ombre. On ne trouve ça qu'à un endroit : là où on a greffé l'Ombre à quelqu'un et que ça a mal tourné."],
+      ['lina', "...Je n'ai rien dit. Va voir Mio. Elle m'a demandé de t'envoyer à elle dès ton retour, et elle avait une drôle de voix."],
+    ],
+    dlgx: {},
+  },
+  m2: {
+    title: 'La lumière qui brûle', giver: 'mira',
+    intro: [
+      ['mira', "Montre-moi tes mains. ... Là, tu vois ces marques ? Ce sont des brûlures. Ta lumière ne te ronge pas comme les autres Éveillés. Elle te brûle. Depuis le troisième sceau."],
+      ['hero', "Je n'ai rien senti."],
+      ['mira', "Évidemment. Elle te soigne en même temps qu'elle te brûle. Tu es un feu qui se nourrit de lui-même. Je n'ai jamais rien vu de pareil, et je n'en dirai rien au sanctuaire."],
+      ['mira', "Les Masques de Cendre fouillent les ruelles de la pluie. Ils cherchent quelque chose, ou quelqu'un. Vas-y, mais ne te bats pas plus que nécessaire. S'il te plaît."],
+    ],
+    obj: 'Chasser les Masques de Cendre des ruelles de la pluie',
+    outro: [
+      ['narr', "Un Masque de Cendre agonise contre un mur. Il rit doucement."],
+      ['Masque de Cendre', "Le Conseil vous fabrique un par un, avec des enfants et de l'Ombre. Nous, on a juste fait pareil, en plus grand. Le Gardien des Ossements est fait de nos ratés."],
+      ['narr', "Il se défait en cendre avant que tu puisses répondre."],
+      ['mira', "Fabriqués... Avec des enfants. Non. Non, c'est un mensonge pour te faire douter. Il le faut."],
+      ['kaito', "Chasseur ! La Porte. Le sol s'ouvre devant le torii, et il en sort des os. Beaucoup d'os."],
+    ],
+    dlgx: {},
+  },
+  m3: {
+    title: 'Le Gardien des Ossements', giver: 'kaito',
+    intro: [
+      ['kaito', "Je ne vais pas faire de blague cette fois. Il y a un squelette devant la Porte, haut comme le sanctuaire. Il sort du sol jusqu'à la taille, et il a des bras qui pourraient écraser une maison."],
+      ['kaito', "Il est lent. Mais quand il lève les deux mains, tout ce qui est autour de lui est écrasé. Et il fait pleuvoir des os. Reste mobile, et ne reste jamais devant ses griffes."],
+      ['hero', "Kaito. Tu as peur ?"],
+      ['kaito', "Tout le temps. C'est pour ça que je suis encore vivant. Reviens, d'accord ?"],
+    ],
+    obj: 'Vaincre Gashadokuro, le Gardien des Ossements, devant la Porte',
+    bossCine: [
+      ['narr', "La terre se fend au pied de la Porte. Un crâne gigantesque s'élève, des flammes violettes au fond des orbites.", [0, -1200, 10, 0, -2350, 12]],
+      [GASHA, "Encore un. Encore un enfant de lumière. Ils m'en ont donné des centaines, tu sais. Ceux qui ne brillaient pas assez.", [320, -1650, 5.5, 0, -2350, 8]],
+      ['hero', "Qui t'a donné des enfants ?"],
+      [GASHA, "Ceux qui portent des masques. Tous ceux qui portent des masques. Je garde le quatrième sceau avec leurs os. Viens ajouter les tiens.", [-360, -1750, 6, 0, -2350, 8]],
+    ],
+    outro: [
+      ['narr', "Le squelette s'effondre en une avalanche d'os. Le silence qui suit est plus lourd que le combat.", [0, -1450, 9, 0, -2350, 10]],
+      [GASHA, "Tu ne brûles pas... comme eux. Tu brûles comme elle. La femme Towa. Elle aussi, elle m'a vaincu. Elle a pleuré sur chacun de mes os.", [280, -1850, 4.5, 0, -2350, 6]],
+      ['hero', "Repose-toi. Tous. Je ne vous oublierai pas."],
+      ['narr', "Les os se couvrent de petites lumières, une par Éveillé perdu, puis s'éteignent doucement.", [0, -1450, 9, 0, -2350, 10]],
+      [VOICE, "Quatrième sceau brisé."],
+      [VOICE, "Tu commences à comprendre ce qu'ils font, là-haut. Moi, je n'ai jamais fabriqué personne. Penses-y."],
+    ],
+    dlgx: { cine: 1 },
+  },
+};
+
+// Chapitre 5 — Le monde d'en dessous (étape 5) : Yomi, Reine des Ombres, Gardienne du cinquième sceau.
+const YOMI = 'Yomi';
+const CHAPTER5 = {
+  m1: {
+    title: 'Le nom effacé', giver: 'setsuna',
+    intro: [
+      ['setsuna', "Héritier. Depuis la chute du quatrième sceau, les pierres du vieux temple chauffent. Les inscriptions effacées reviennent, lettre après lettre."],
+      ['setsuna', "Le huitième nom, celui que les prêtres ont gratté : « To... ». Il en manque toujours la fin. Mais chaque nuit, des ombres viennent griffer le mur, comme pour l'effacer encore."],
+      ['setsuna', "Elles passent par le marché aux lanternes. Arrête-les, et je lirai le nom avant elles."],
+      ['hero', "Ryūjin m'a donné un nom. Towa."],
+      ['setsuna', "Alors nous allons voir si les pierres sont d'accord avec un dragon."],
+    ],
+    obj: 'Arrêter les ombres qui veulent effacer le nom du temple',
+    outro: [
+      ['setsuna', "C'est écrit. « Towa Yoru, héritier de la lignée, confié à la nuit. » Yoru... la nuit. Ta mère t'a donné le nom de ce qui allait te cacher."],
+      ['hero', "Towa Yoru. ... Ça sonne juste. C'est bizarre, ça sonne juste."],
+      ['setsuna', "Sous le nom, il y a une dernière ligne : « La Reine d'en dessous garde ce que les vivants ont laissé. » Ren connaît le chemin vers une Grande Porte. Il l'a toujours su."],
+    ],
+    dlgx: {},
+  },
+  m2: {
+    title: 'La Grande Porte des ruelles', giver: 'ren',
+    intro: [
+      ['ren', "Setsuna t'envoie. Alors c'est le moment. ... Il y a une Grande Porte sous les ruelles de la pluie. Kurogane l'a franchie avec toi, il y a dix ans. Moi, je suis resté de ce côté."],
+      ['ren', "Elle s'entrouvre. Les ombres qui en sortent ne sont plus des soldats : ce sont des fantômes, des armures, des choses qui ont vécu de l'autre côté trop longtemps."],
+      ['ren', "Cette fois, je viens avec toi jusqu'à l'entrée. J'ai fui une fois. Je ne fuirai pas deux fois."],
+      ['hero', "Merci, Ren."],
+    ],
+    obj: 'Tenir les ruelles de la pluie pendant que la Grande Porte s\'entrouvre',
+    outro: [
+      ['narr', "Quand la dernière ombre tombe, la Grande Porte souffle un vent froid. Dans ce vent, une voix grave, fatiguée, que tu reconnais."],
+      ['vargas', "Si tu entends ceci, petit, c'est que tu es allé plus loin que moi. Je n'ai pas pu te dire ton nom : l'Ombre me l'avait pris. Mais elle, elle le garde."],
+      ['vargas', "La Reine d'en dessous n'est pas ton ennemie. Elle est la dernière Gardienne qui a aimé ta mère. Bats-la quand même. C'est la seule façon de l'écouter."],
+      ['ren', "...Kurogane. Dix ans, et il pensait encore à toi. Va. Haruka t'attend devant la Porte. Elle a insisté pour te parler elle-même."],
+    ],
+    dlgx: {},
+  },
+  m3: {
+    title: "La Reine des Ombres", giver: 'lina',
+    intro: [
+      ['lina', "Towa Yoru. Setsuna me l'a dit. ... Je le savais, depuis toujours. Le Conseil me l'avait dit, la nuit du rite. Je chantais pour que tu n'aies pas peur."],
+      ['hero', "Tu m'as menti pendant tout ce temps."],
+      ['lina', "Je t'ai protégé pendant tout ce temps. Les deux sont vrais, et je ne te demande pas de choisir. Je te demande de revenir."],
+      ['lina', "La Reine apparaît devant la Porte, avec sa cour de fantômes. Elle frappe de près, elle lance des sphères d'ombre en éventail, et elle peut disparaître pour réapparaître sur toi. Quand l'éclipse vient, sors du cercle."],
+    ],
+    obj: 'Vaincre Yomi, la Reine des Ombres, devant la Porte',
+    bossCine: [
+      ['narr', "La Porte s'ouvre en grand, pour la première fois. Une femme en kimono noir flotte au seuil, le visage caché par un masque blanc à cornes.", [0, -1250, 6, 0, -2350, 8]],
+      [YOMI, "Towa Yoru. Tu as les mains de ta mère, et la colère de Kurogane. C'est une mauvaise combinaison pour quelqu'un qui veut rester en vie.", [260, -1750, 2.6, 0, -2350, 3.8]],
+      ['hero', "Où est-elle ?"],
+      [YOMI, "Ici. Derrière moi. Elle est devenue la Gardienne de rien du tout, pour qu'on ne t'oblige jamais à ouvrir les sceaux. Je garde le cinquième. Prouve que tu mérites son sacrifice.", [-300, -1850, 3, 0, -2350, 3.6]],
+    ],
+    outro: [
+      ['narr', "Yomi tombe à genoux. Son masque se fend, et dessous, il n'y a qu'un visage triste et très ancien.", [0, -1500, 6, 0, -2350, 8]],
+      [YOMI, "Ta mère m'a demandé une seule chose : que je te dise de ne pas aller jusqu'au bout. Sept sceaux, et l'Abîme est libre. Six, et tu peux encore choisir.", [200, -1950, 2.2, 0, -2350, 3]],
+      ['hero', "Choisir quoi ?"],
+      [YOMI, "Entre devenir son égal... ou prendre sa place, comme elle. Le Conseil veut le premier. Elle voulait le second. Moi, je veux juste que tu choisisses toi-même."],
+      ['narr', "La Reine se dissout en fumée violette. La Grande Porte reste entrouverte, et derrière, très loin, une lanterne brille.", [0, -1500, 6, 0, -2350, 8]],
+      [VOICE, "Cinquième sceau brisé."],
+      [VOICE, "Bonjour, Yoru. Il ne reste que deux portes entre nous. J'ai hâte de te voir en entier."],
+    ],
+    dlgx: { cine: 1 },
+  },
+};
+
 // Après le chapitre 2 : Portes résiduelles (missions rejouables, pour l'expérience et l'or).
 // Elles ne font pas avancer l'histoire et le disent clairement.
 const REPLAY = {
@@ -206,18 +404,34 @@ const NEXT_STAGE = {
   ],
   2: [
     ['lina', "Je sais ce que Raiden t'a dit. Je ne te demande pas de me pardonner. Je te demande d'attendre encore un peu."],
-    ['lina', "La route au-delà de Shirogane est fermée par les tempêtes. En attendant, les deux sceaux brisés laissent fuir l'Ombre : des Portes résiduelles s'ouvrent dans le village."],
-    ['lina', "Ce ne sont que des échos de ce que tu as déjà vaincu. Ils ne t'apprendront rien sur toi, mais ils te rendront plus fort. Tu vas en avoir besoin."],
+    ['lina', "La route au-delà de Shirogane est fermée par une tempête qui ne bouge plus. Akira, sur la place de la Lune, dit que des hommes au masque blanc posent des questions sur toi."],
+    ['lina', "Va le voir quand tu seras prêt. Et méfie-toi des masques, même de ceux qui viennent de chez moi."],
+  ],
+  3: [
+    ['lina', "Towa. Ryūjin t'a donné ce nom, et tu me regardes comme si je le connaissais déjà. ... On en parlera. Pas aujourd'hui."],
+    ['lina', "La route est ouverte, et ce qui arrive par elle ne me plaît pas : une guilde, les Masques de Cendre. Reparle-moi quand tu seras reposé."],
+  ],
+  4: [
+    ['lina', "Mio m'a raconté pour tes mains. Et pour ce que disait le Masque. ... Je ne peux pas te dire que c'est faux."],
+    ['lina', "Setsuna te cherche. Les pierres du vieux temple parlent à nouveau. Va la voir quand tu seras prêt : c'est ton nom qui revient."],
+  ],
+  5: [
+    ['lina', "Six, et tu peux encore choisir. Yomi a dit ça, non ? Ren me l'a répété trois fois."],
+    ['lina', "Le Conseil s'est réuni cette nuit. Je n'ai pas été invitée. Ça veut dire qu'ils ont décidé quelque chose sur toi, et sur moi."],
+    ['lina', "En attendant, la Grande Porte entrouverte laisse fuir l'Ombre : des Portes résiduelles s'ouvrent dans le village. Garde la main, Yoru. La suite viendra du sanctuaire lui-même."],
   ],
   more: [
-    ['lina', "D'autres Portes résiduelles se sont ouvertes, plus fortes que les dernières. La suite de ton histoire attend au-delà de Shirogane. D'ici là, garde la main."],
+    ['lina', "D'autres Portes résiduelles se sont ouvertes, plus fortes que les dernières. Le Conseil ne dit toujours rien. D'ici là, garde la main."],
   ],
 };
 
 // Journal de quête quand le chapitre est fini
 const CHAPTER_DONE = {
   1: ['Chapitre 1 terminé : Le Gardien oublié', "Parle à Haruka pour la suite de l'histoire"],
-  2: ['Chapitre 2 terminé : Le Seigneur des Lames', 'Parle à Haruka : des Portes résiduelles se sont ouvertes'],
+  2: ['Chapitre 2 terminé : Le Seigneur des Lames', 'Parle à Haruka pour la suite de l\'histoire'],
+  3: ['Chapitre 3 terminé : La route des tempêtes', 'Parle à Haruka pour la suite de l\'histoire'],
+  4: ['Chapitre 4 terminé : Les Masques de Cendre', 'Parle à Haruka pour la suite de l\'histoire'],
+  5: ['Chapitre 5 terminé : Le monde d\'en dessous', 'Parle à Haruka : des Portes résiduelles se sont ouvertes'],
   more: ['Portes résiduelles refermées', "Parle à Haruka : d'autres Portes résiduelles"],
 };
 
@@ -436,6 +650,9 @@ const SHOP_HELLO = {
 const WHISPERS = {
   1: ["Une voix, tout près de ton oreille : « Tu as grandi... »", "La Porte murmure : « Ils t'ont menti sur ton nom. »", "La Porte murmure : « Viens. Il t'attend depuis si longtemps. »", 'La Porte se tait. Pour l\'instant.'],
   2: ["Une voix : « Le premier sceau était le plus facile. »", "Une voix : « L'homme de la pluie a peur de toi. Il a raison. »", "Une voix : « Brise-le. Tu en as tellement envie. »", "Le sabre de Raiden vibre doucement quand tu passes."],
+  3: ["Une voix : « L'orage a gardé ta mère. Moi, je l'ai gardée mieux. »", "Une voix : « Ils te regardent, derrière leurs masques blancs. »", "Le tonnerre roule au-dessus de la Porte. Il semble prononcer un nom.", "Une voix : « Le dragon est vieux. Il est fatigué. Aide-le à se reposer. »"],
+  4: ["Une voix : « Les masques gris, les masques blancs... c'est la même main. »", "Une voix : « Ta lumière brûle ? C'est qu'elle se souvient. »", "Des os craquent quelque part sous les pavés.", "Une voix : « Il a faim depuis si longtemps, le pauvre Gardien. »"],
+  5: ["Une voix : « Towa. Yoru. Tu vois, je ne te mens jamais. »", "Une voix : « Kurogane parlait de toi chaque nuit. Je l'écoutais. »", "Une voix : « La Reine va te dire de t'arrêter. Tout le monde te dit ça. »", "Le vent froid de la Grande Porte te frôle la nuque."],
   more: ['La Porte résiduelle bourdonne. Rien qu\'un écho.'],
 };
 
@@ -443,7 +660,10 @@ const WHISPERS = {
 const TAUNTS = {
   s_boss: ["Kurogane : « Ton pas... le même qu'avant. Tu te souviens tout seul. »", "Kurogane : « Encore ! Montre-moi que la Porte ne t'a pas tout pris ! »", "Kurogane : « Ma dernière garde... Si tu passes, la Porte est à toi. »"],
   s_boss2: ["Raiden : « Deux lames. Comme ton... Non. Pas encore. »", "Raiden : « Plus vite ! Le troisième Gardien ne te laissera pas respirer ! »", "Raiden : « Mes lames ne tremblent jamais. Pourquoi tremblent-elles maintenant ? »"],
+  s_ryujin: ["Ryūjin : « Ta mère dansait dans l'orage, elle aussi. »", "Ryūjin : « Le ciel entier est ma lame, héritier ! »", "Ryūjin : « Encore ! Montre-moi que tu peux tenir debout dans la tempête ! »"],
+  s_gasha: ["Gashadokuro : « Tant d'os... tant de noms oubliés... »", "Gashadokuro : « Ils me nourrissaient d'enfants. J'ai si faim. »", "Gashadokuro : « Tu brûles comme elle. Je déteste ce feu. »"],
+  s_reine: ["Yomi : « Tu as ses mains, Yoru. Montre-moi aussi son cœur. »", "Yomi : « Ma cour ne t'a pas oublié. Eux non plus ne t'ont jamais vu grandir. »", "Yomi : « L'éclipse ! Si tu ne sais pas voir dans le noir, apprends maintenant ! »"],
   s_kitsune: ["Le Kitsune hurle... et dans ce cri, tu crois entendre ton nom.", "Les neuf queues s'embrasent : le Kitsune joue sa dernière flamme !"],
 };
 
-module.exports = { OPENING, CHAPTER1, CHAPTER2, REPLAY, NEXT_STAGE, CHAPTER_DONE, SIDE, CHAT, GUILD, SHOP_HELLO, WHISPERS, TAUNTS };
+module.exports = { OPENING, CHAPTER1, CHAPTER2, CHAPTER3, CHAPTER4, CHAPTER5, REPLAY, NEXT_STAGE, CHAPTER_DONE, SIDE, CHAT, GUILD, SHOP_HELLO, WHISPERS, TAUNTS };

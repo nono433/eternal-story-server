@@ -102,6 +102,7 @@ for (const bk of ['s_boss', 's_boss2', 's_kitsune']) {
   });
 }
 
+const STAGE_BOSS = { 1: 's_boss', 2: 's_boss2', 3: 's_ryujin', 4: 's_gasha', 5: 's_reine' };   // Gardien de chaque chapitre
 const PK = { GRAV: 900, JUMP: 380, STEP: 30, REACH: 340, GRAB: 130, HIGH: 100 };   // gravité, vitesse de saut (unités/s), marche franchissable, hauteur d'escalade max, portée de prise
 
 class StoryWorld extends World {
@@ -1193,7 +1194,7 @@ class StoryWorld extends World {
       m.seqN = 0; m.light = 0;
       // pouvoir d'élite
       const prog = p && p.story ? ((p.story.stage | 0) - 1) * 3 + (p.story.mi | 0) : 0;
-      if (!boss && !o.minion && (m.d.tier === 'elite' || (prog >= 2 && Math.random() < 0.15))) this.giveAffix(m, o.affix || AFFIXES[Math.floor(Math.random() * AFFIXES.length)]);
+      if (!boss && !o.minion && (m.d.tier === 'elite' || (prog >= 2 && Math.random() < 0.15))) this.giveAffix(m, o.affix || m.d.affix || AFFIXES[Math.floor(Math.random() * AFFIXES.length)]);
     }
     return m;
   }
@@ -1210,7 +1211,12 @@ class StoryWorld extends World {
   /** Variété d'ennemis : certains soldats sont remplacés par des esquiveurs, des mages (zones au sol) ou des invocateurs ; le chapitre 2 a son propre boss. */
   variant(type, stage) {
     const r = Math.random(), hi = stage >= 2;
-    if (type === 's_boss' && stage >= 2) return 's_boss2';
+    if (type === 's_boss') return STAGE_BOSS[stage] || (stage >= 2 ? 's_boss2' : 's_boss');   // chaque chapitre a son Gardien ; les Portes résiduelles rejouent l'écho de Raiden
+    if (stage >= 3) {   // chapitres 3 et plus : fantômes Onryō et armures possédées
+      if (type === 's_knight' && r < (stage >= 4 ? 0.6 : 0.4)) return 's_armure';
+      if ((type === 's_assassin' || type === 's_dodger') && r < 0.4) return 's_onryo';
+      if (type === 's_grunt' && r < 0.2) return 's_onryo';
+    }
     if (type === 's_archer' && r < (hi ? 0.5 : 0.3)) return 's_mage';
     if (type === 's_grunt' && r < (hi ? 0.3 : 0.15)) return 's_dodger';
     if (type === 's_assassin' && r < (hi ? 0.25 : 0)) return 's_dodger';
@@ -1285,7 +1291,7 @@ class StoryWorld extends World {
     }
     if (!m.d.story || m.d.keep) return false;
     const id = m.type;
-    if (id === 's_assassin' || id === 's_dodger') {
+    if (id === 's_assassin' || id === 's_dodger' || id === 's_onryo') {
       if (d > m.r + t.r + 70) {
         const back = (t.aim === undefined ? m.ang : t.aim) + Math.PI;
         const bx = t.x + Math.cos(back) * 90, by = t.y + Math.sin(back) * 90;

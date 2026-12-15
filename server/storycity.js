@@ -502,8 +502,8 @@ for (const m of MISSIONS) Object.assign(m, pickText(TEXT.CHAPTER1[m.id]));
 for (const q of SIDE_QUESTS) Object.assign(q, pickText(TEXT.SIDE[q.id]));
 for (const k of Object.keys(CHAT)) delete CHAT[k];
 Object.assign(CHAT, TEXT.CHAT);
-const CHAPTER_TEXT = { 2: TEXT.CHAPTER2 };   // chapitres suivants : ajouter ici (3: TEXT.CHAPTER3, ...)
-const CHAPTER_NAMES = { 1: 'Le Gardien oublié', 2: 'Le Seigneur des Lames' };
+const CHAPTER_TEXT = { 2: TEXT.CHAPTER2, 3: TEXT.CHAPTER3, 4: TEXT.CHAPTER4, 5: TEXT.CHAPTER5 };   // chapitres suivants : ajouter ici (3: TEXT.CHAPTER3, ...)
+const CHAPTER_NAMES = { 1: 'Le Gardien oublié', 2: 'Le Seigneur des Lames', 3: 'La route des tempêtes', 4: 'Les Masques de Cendre', 5: "Le monde d'en dessous" };
 /** Titre affiché en haut à gauche : « Chapitre 1 - Le Gardien oublié », puis « Portes résiduelles » pour la suite rejouable. */
 function chapterName(stage) {
   stage = Math.max(1, stage | 0);
