@@ -1022,7 +1022,7 @@ class StoryWorld extends World {
     p.ultT = R.STORY.ult.delay;
     p.invuln = Math.max(p.invuln, R.STORY.ult.invuln);
     this.slowT = Math.max(this.slowT, R.STORY.ult.delay);
-    this.emit({ e: 'ult', id: p.id, x: p.x, y: p.y, a: p.aim, w: R.STORY_WEAPON_IDS.indexOf(p.story.wpn) });
+    this.emit({ e: 'ult', id: p.id, x: p.x, y: p.y, a: p.aim, w: R.STORY_WEAPON_IDS.indexOf(p.story.wpn), k: p.story.cls });   // k : classe (mise en scène propre à chaque classe)
   }
 
   ultimateHit(p) {
@@ -1034,7 +1034,7 @@ class StoryWorld extends World {
       this.damage(p, att, t, U.mult, { kb: U.kb, k: 1 });
       if (t.hp > 0 && t.isMonster && t.d.tier !== 'boss') this.stunMonster(t, U.stun);
     }
-    this.emit({ e: 'ultboom', id: p.id, x: p.x, y: p.y, r: U.radius });
+    this.emit({ e: 'ultboom', id: p.id, x: p.x, y: p.y, r: U.radius, k: p.story.cls });
     if (p.story.cls === 'support') {                       // Soutien : grand soin pour tout le groupe proche
       for (const q of this.players.values()) if (q.alive && hyp(q.x - p.x, q.y - p.y) <= 1100) this.healPlayer(p, q, q.maxHp * 0.55);
     }
