@@ -184,7 +184,7 @@ class Player {
       auras: Array.isArray(so.auras) ? so.auras.filter((x) => ['leaf', 'wind', 'light'].includes(x)) : [],   // auras gagnées
       aura: ['leaf', 'wind', 'light', ''].includes(so.aura) ? (so.aura || '') : '',   // contrat pris à la guilde (un seul à la fois)   // mission en cours (groupe d'ennemis atteint)
     };
-    this.story.tree = ST.sanitize(so.tree, this.story.lvl, this.story.bonusTp, this.story.cls);   // arbre de SA classe (les points d'un autre arbre sont rendus)   // arbre de progression de l'histoire (rangs par nœud)
+    this.story.tree = ST.sanitize(so.tree, this.story.lvl, this.story.bonusTp, this.story.cls);   // points de statistiques (les rangs de l'ancien arbre sont rendus)
   }
 
   /** Ce qui est enregistré dans la base : les 3 emplacements. */
@@ -281,18 +281,18 @@ class Player {
     const b = R.baseStats(L);
     const sc = R.STORY_CLASSES[this.story.cls];
     const cm = sc ? sc.mods : this.cl.mods;
-    const tb = ST.bonuses(this.story.tree || {});     // bonus de l'arbre de progression de l'histoire
+    const tb = ST.bonuses(this.story.tree || {});     // bonus des points de statistiques (storytree.js)
     const atk = (b.atk * cm.atk + (5 + 2.4 * L) * 1.5 + tb.atk);
     this.st = {
       maxHp: Math.floor((b.hp * cm.hp * 1.5 + tb.hp) * (1 + tb.hpPct)), atk: Math.floor(atk), def: Math.floor(b.def * cm.def + tb.def),
-      crit: Math.min(80, b.crit + cm.crit + 5 + tb.crit), cdmg: b.cdmg + cm.cdmg + tb.cdmg, spd: Math.min(50, cm.spd + tb.spd),
+      crit: Math.round(Math.min(80, b.crit + cm.crit + 5 + tb.crit) * 10) / 10, cdmg: Math.round((b.cdmg + cm.cdmg + tb.cdmg) * 10) / 10, spd: Math.round(Math.min(50, cm.spd + tb.spd) * 10) / 10,
       sp: { lifesteal: tb.lifesteal, thorns: tb.thorns, execute: tb.execute, haste: Math.min(60, tb.haste) }, weapon: 'none', rof: 0,
     };
     this.wst = R.weaponStats('none', {});
     this.ammo = this.wst.mag;
     this.maxHp = this.st.maxHp;
     const cp = this.cl.passive;
-    this.pas = { ...cp, dmgTaken: (cp.dmgTaken || 1) * (1 - Math.min(tb.dmgRed, 0.5)), xp: 1 + tb.xp, gold: 1, energyRegen: (cp.energyRegen || 1) * 1.4 * (1 + tb.energyRegen), skillCost: (cp.skillCost || 1) * (1 - Math.min(tb.skillCost, 0.5)), farDmg: cp.farDmg || 1, farDist: cp.farDist || 320, dmgPct: tb.dmgPct, regen: tb.regen, heal: tb.heal, range: tb.range, heavy: tb.heavy, fin: tb.fin };
+    this.pas = { ...cp, dmgTaken: (cp.dmgTaken || 1) * (1 - Math.min(tb.dmgRed, 0.5)), xp: 1 + tb.xp, gold: 1, energyRegen: (cp.energyRegen || 1) * 1.4 * (1 + tb.energyRegen), skillCost: (cp.skillCost || 1) * (1 - Math.min(tb.skillCost, 0.5)), farDmg: cp.farDmg || 1, farDist: cp.farDist || 320, dmgPct: tb.dmgPct, regen: tb.regen, heal: tb.heal, range: tb.range, heavy: tb.heavy, fin: tb.fin, skill: tb.skill };
     this.def = this.st.def;
     this.vis = [R.WEAPON_IDS.indexOf('none'), 0, -1, -1, -1, -1];
     if (this.hp > this.maxHp) this.hp = this.maxHp;
@@ -315,7 +315,7 @@ class Player {
         if (u > lv0 && u <= S.lvl) this.send({ t: 'note', m: `Nouvelle compétence : ${sk.name} (emplacement ${i + 1}). ${sk.desc}` });
       });
       this.recompute(); this.hp = this.maxHp; this.urgent = true;
-      // fanfare de niveau : ce que le niveau t'apporte, et les points à dépenser dans l'arbre
+      // fanfare de niveau : ce que le niveau t'apporte, et les points à répartir dans les stats
       this.send({ t: 'lvlup', lvl: S.lvl, n: gained, hp: this.maxHp - before.hp, atk: this.st.atk - before.atk, def: this.st.def - before.def, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp) });
     }
     this.dirty = true; this.meDirty = true;

@@ -575,7 +575,7 @@ class StoryWorld extends World {
       fts: SHRINES.map((s, i) => ({ i, n: s.n, x: s.x, y: s.y, u: (S.fts || []).includes(s.id) ? 1 : 0 })),
       diff: S.diff == null ? 1 : S.diff | 0, mount: S.mount | 0, gold: S.gold | 0, lvl: S.lvl, xp: Math.floor(S.xp), xpn: R.storyXpToNext(S.lvl), stage: S.stage, wpn: S.wpn, cls: S.cls, chap: City.chapterName(S.stage),
       mi: S.mi | 0, qt, qo, qx, qy, qr, qn, sq, qi: spi && spi.qi ? spi.qi : undefined, qtm: spi ? spi.qtm : undefined, ttl: S.title || '', aura: S.aura || '', sqn: (this.side || this.q.state !== 'idle') ? [] : sqn, left: this.monsters.size,
-      tr: S.tree || {}, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp), tpm: ST.pointsTotal(S.lvl, S.bonusTp), tree: (full || p._treeCls !== S.cls) ? (p._treeCls = S.cls, ST.clientInfo(S.cls)) : undefined,
+      tr: S.tree || {}, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp), tpm: ST.pointsTotal(S.lvl, S.bonusTp), tree: full ? ST.clientInfo() : undefined,
       npcs: full ? City.NPCS.map((n) => ({ id: n.id, name: n.name, role: n.role, x: n.x, y: n.y, skin: n.skin, a: n.a, b: ((City.CHAT[n.id] || {}).wait || []).filter((l) => typeof l === 'string' && l.length < 120).slice(0, 4) })) : undefined,   // b : petites phrases dites quand on passe à côté
       classes: full ? Object.entries(R.STORY_CLASSES).map(([k, c]) => ({ k, n: c.name, d: c.desc, w: c.weapon, c: c.color })) : undefined,
       weapons: full ? R.STORY_WEAPON_IDS.map((k) => ({ k, n: R.STORY_WEAPONS[k].name, m: R.STORY_WEAPONS[k].model, l: R.STORY_WEAPONS[k].light.map((d) => ({ t: d.t, fin: d.fin ? 1 : 0, sp: d.spin ? 1 : 0 })), h: { t: R.STORY_WEAPONS[k].heavy.t, sp: R.STORY_WEAPONS[k].heavy.spin ? 1 : 0 } })) : undefined,
@@ -722,7 +722,7 @@ class StoryWorld extends World {
       const mxp = Math.floor(M.xp * 1.0 * (1 + (st0 - 1) * 0.5) * (isNight() ? 1.3 : 1));
       const bossBonus = M.id === 'm3' && st0 >= 2;
       const gm = Math.round((100 + 60 * mi0 + 80 * (st0 - 1)) * (isNight() ? 1.3 : 1) * (bossBonus ? 2.5 : 1));
-      if (bossBonus) { S.bonusTp = Math.min(60, (S.bonusTp | 0) + 2); p.send({ t: 'note', m: 'Butin du boss : or x2,5 et +2 points de progression !' }); }
+      if (bossBonus) { S.bonusTp = Math.min(60, (S.bonusTp | 0) + 2); p.send({ t: 'note', m: 'Butin du boss : or x2,5 et +2 points de stats !' }); }
       S.gold = (S.gold | 0) + gm;
       const lv = p.gainStoryXp(mxp);
       p.send({ t: 'note', m: `Mission accomplie : ${M.title}  (+${mxp} XP d'histoire)` });
@@ -894,7 +894,7 @@ class StoryWorld extends World {
       step = (this.time - p.mLast <= R.STORY.comboWindow && p.mStep >= 0 && p.mStep < W.light.length - 1) ? p.mStep + 1 : 0;
       def = W.light[step];
     }
-    if (p.pas && p.pas.range > 0) def = { ...def, range: def.range * (1 + Math.min(0.6, p.pas.range)) };   // arbre de classe : portée
+    if (p.pas && p.pas.range > 0) def = { ...def, range: def.range * (1 + Math.min(0.6, p.pas.range)) };   // stat Perception : portée
     // assistance : on se tourne vers l'ennemi verrouillé (ou le plus proche devant soi)
     let target = null;
     if (p.tgKind === 'm') { const t = this.monsters.get(p.tgId); if (t && !t.dead && hyp(t.x - p.x, t.y - p.y) <= def.range * R.STORY.assistRange + t.r + (def.lunge || 0)) target = t; }
@@ -920,7 +920,7 @@ class StoryWorld extends World {
     if (counter) { mult *= R.STORY.counterMult; att.crit += 40; }
     if (def.critBonus) att.crit += def.critBonus;
     if (heavy && p.mStep >= 1 && this.time - p.mLast <= R.STORY.comboWindow) mult *= 1.25;   // coup puissant en fin de combo : plus fort
-    if (heavy && p.pas && p.pas.heavy) mult *= 1 + p.pas.heavy;      // arbre de classe : coup puissant / sort chargé / tir chargé
+    if (heavy && p.pas && p.pas.heavy) mult *= 1 + p.pas.heavy;      // stat Force : coup puissant / sort chargé / tir chargé
     if (def.fin && p.pas && p.pas.fin) mult *= 1 + p.pas.fin;       // arbre de classe : coup final du combo
     let hits = 0;
     for (const t of this.targetsFor(p)) {
@@ -964,7 +964,7 @@ class StoryWorld extends World {
   /** Soigne un joueur (jamais plus que sa vie max) et l'annonce par un effet. */
   healPlayer(src, q, amount) {
     if (!q || !q.alive || amount <= 0) return 0;
-    if (src && src.pas && src.pas.heal) amount *= 1 + src.pas.heal;   // arbre du Soutien : soins plus forts
+    if (src && src.pas && src.pas.heal) amount *= 1 + src.pas.heal;   // stat Intelligence : soins plus forts
     const before = q.hp;
     q.hp = Math.min(q.maxHp, q.hp + amount);
     const got = q.hp - before;
@@ -1003,7 +1003,10 @@ class StoryWorld extends World {
     const sv = { skills: p.skills, level: p.level };
     p.skills = { [sk.id]: rank };
     p.level = 9999;   // la vérification du niveau des arènes ne s'applique pas ici
-    try { super.castSkill(p, idx, dist); } finally { p.skills = sv.skills; p.level = sv.level; }
+    const hp0 = p.hp;
+    this._skillCast = true;
+    try { super.castSkill(p, idx, dist); } finally { p.skills = sv.skills; p.level = sv.level; this._skillCast = false; }
+    if (sk.kind === 'heal' && p.hp > hp0 && p.pas.heal) p.hp = Math.min(p.maxHp, p.hp + (p.hp - hp0) * p.pas.heal);   // stat Intelligence : soins
     // Prière de soin : soigne aussi les alliés proches (à plusieurs)
     if (sk.party && p.cds[idx] > before && this.multi) {
       for (const q of this.players.values()) {
@@ -1043,7 +1046,7 @@ class StoryWorld extends World {
 
   /** Choix de la classe d'histoire (une seule fois) : elle donne l'arme, qui ne peut pas être changée. */
   /** Recommencer l'histoire depuis le début : niveau, classe et missions remis à zéro. */
-  /** Achète des rangs dans l'arbre de progression (n rangs, 1000 = autant que possible). */
+  /** Ajoute des points dans une statistique (n points, 1000 = autant que possible). */
   buyTree(p, id, n) {
     if (!p || typeof id !== 'string') return;
     const S = p.story;
@@ -1051,7 +1054,7 @@ class StoryWorld extends World {
     let bought = 0;
     const want = Math.max(1, Math.min(1000, n | 0 || 1));
     for (let i = 0; i < want; i++) {
-      if (ST.block(S.tree, id, S.lvl, S.bonusTp, S.cls)) break;
+      if (ST.block(S.tree, id, S.lvl, S.bonusTp)) break;
       S.tree[id] = (S.tree[id] | 0) + 1;
       bought++;
     }
@@ -1059,7 +1062,7 @@ class StoryWorld extends World {
     this.sendStory(p, false);
   }
 
-  /** Reprend tous les points de l'arbre (gratuit dans l'histoire). */
+  /** Reprend tous les points de statistiques (gratuit dans l'histoire). */
   respecTree(p) {
     if (!p) return;
     p.story.tree = {};
@@ -1111,7 +1114,7 @@ class StoryWorld extends World {
     if (this.takenClasses(p).includes(k)) { p.send({ t: 'note', m: `La classe ${R.STORY_CLASSES[k].name} est déjà prise par un autre joueur de la salle.` }); return; }
     p.story.cls = k;
     p.story.wpn = R.STORY_CLASSES[k].weapon;
-    p.story.tree = ST.sanitize(p.story.tree, p.story.lvl, p.story.bonusTp, k);   // l'arbre de progression dépend de la classe
+    p.story.tree = ST.sanitize(p.story.tree, p.story.lvl, p.story.bonusTp);
     p.mStep = -1;
     p.recompute();
     p.hp = p.maxHp;
@@ -1164,6 +1167,7 @@ class StoryWorld extends World {
   /** Dégâts : l'arme améliorée à la forge frappe plus fort. */
   attOf(p) {
     const a = super.attOf(p), wt = Math.min(3, p.story.wt | 0), w = p.story.wpn;
+    if (this._skillCast && p.pas.skill) a.atk *= 1 + p.pas.skill;   // stat Intelligence : dégâts des compétences
     a.atk *= TIER_MULT[wt];
     const add = (k, v) => { a[k] = (a[k] || 0) + v; };
     if (w === 'dagger') { if (wt >= 1) add('lifesteal', 6); if (wt >= 2) { add('crit', 15); add('cdmg', 25); } if (wt >= 3) add('execute', 40); }
