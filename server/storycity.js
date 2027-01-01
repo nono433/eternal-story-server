@@ -81,9 +81,82 @@ const DOORS = [
   { id: 'shop', lot: [1000, 11500, 1700, 12400], x: 1350, y: 12520, back: { x: 1350, y: 12720 } },
 ];
 const ROOM_WALK = Object.values(ROOMS).map((r) => r.rect);
+// ---------------------------------------------------------------
+//  TERRES SAUVAGES : les monts Kurokage (à l'est de la route de campagne) et la forêt des Murmures (à l'ouest).
+//  Chaque région est un réseau de lieux reliés par des sentiers. Le client en déduit le relief (wild.gd) ; ici on ne garde que les cases praticables.
+//  nœud : [x, y, rayon, altitude en mètres] ; sentier : [nœud a, nœud b, 1 si c'est une grotte]
+// ---------------------------------------------------------------
+const WILD = {
+  nodes: {
+    // --- monts Kurokage ---
+    m0: [300, 7100, 340, 0], m1: [1900, 7150, 420, 1], val: [4200, 7350, 560, 3], m3: [6700, 7050, 400, 6], camp: [9100, 7000, 820, 8],
+    ca: [9000, 8350, 230, 7], cb: [9500, 9300, 240, 4], cristal: [10500, 10100, 680, 2],
+    m5: [10700, 6250, 330, 13], belv: [12000, 5300, 560, 19], m7: [11300, 3950, 330, 26], col: [12300, 2700, 720, 31],
+    la: [13600, 2950, 230, 31], loups: [14900, 3600, 680, 28],
+    m9: [11500, 1300, 330, 39], sommet: [12500, -500, 820, 48],
+    ka: [13300, 5750, 230, 17], kb: [14500, 6500, 250, 12], coeur: [15500, 7700, 800, 7],
+    // --- forêt des Murmures ---
+    f0: [-300, 7100, 340, 0], clair: [-2300, 7050, 760, 1], cercle: [-5000, 7350, 820, 2], f3: [-7400, 7050, 420, 3], etang: [-9700, 7200, 1060, 3],
+    f5: [-9500, 8900, 340, 5], ruines: [-10200, 10400, 760, 6], f7: [-9900, 5400, 340, 5], bambou: [-10700, 4300, 700, 6],
+    ra: [-12000, 4600, 230, 5], renard: [-13100, 5600, 640, 3],
+  },
+  edges: [
+    ['m0', 'm1'], ['m1', 'val'], ['val', 'm3'], ['m3', 'camp'], ['camp', 'ca', 1], ['ca', 'cb', 1], ['cb', 'cristal', 1],
+    ['camp', 'm5'], ['m5', 'belv'], ['belv', 'm7'], ['m7', 'col'], ['col', 'la', 1], ['la', 'loups', 1], ['col', 'm9'], ['m9', 'sommet'],
+    ['belv', 'ka', 1], ['ka', 'kb', 1], ['kb', 'coeur', 1],
+    ['f0', 'clair'], ['clair', 'cercle'], ['cercle', 'f3'], ['f3', 'etang'], ['etang', 'f5'], ['f5', 'ruines'], ['etang', 'f7'], ['f7', 'bambou'],
+    ['bambou', 'ra', 1], ['ra', 'renard', 1],
+  ],
+  lake: [-9700, 7200, 520],   // étang de la Lune (peu profond : on peut marcher dedans)
+};
+// Lieux à découvrir : n = nom, d = petite phrase, lv = niveau conseillé, lair = tanière (boss au fond d'une grotte ou au sommet)
+const ZONES = [
+  { id: 'clair', n: 'Clairière des Murmures', g: 'foret', lv: 2, d: 'Le vent y répète des mots que personne n\'a prononcés.' },
+  { id: 'cercle', n: 'Cercle des Anciens', g: 'foret', lv: 4, d: 'Des pierres dressées bien avant le sanctuaire.' },
+  { id: 'etang', n: 'Étang de la Lune', g: 'foret', lv: 6, d: 'Même en plein jour, la lune s\'y reflète.' },
+  { id: 'bambou', n: 'Bosquet de bambous', g: 'foret', lv: 7, d: 'Quelque chose de roux file entre les tiges.' },
+  { id: 'ruines', n: 'Temple englouti', g: 'foret', lv: 8, d: 'La forêt a repris ce que les prêtres ont abandonné.' },
+  { id: 'renard', n: 'Terrier du Renard', g: 'foret', lv: 9, lair: 'w_renard', d: 'Neuf queues, neuf mensonges.' },
+  { id: 'val', n: 'Vallée des Vents', g: 'mont', lv: 4, d: 'La porte des monts Kurokage.' },
+  { id: 'camp', n: 'Camp des Grimpeurs', g: 'mont', lv: 6, d: 'Un feu encore tiède. Les grimpeurs, eux, ne sont pas revenus.' },
+  { id: 'cristal', n: 'Grotte aux Cristaux', g: 'mont', lv: 8, lair: 'w_cristal', d: 'La montagne chante quand on s\'approche.' },
+  { id: 'belv', n: 'Belvédère de Kurokage', g: 'mont', lv: 10, d: 'D\'ici, on voit Yoruzato et Shirogane en même temps.' },
+  { id: 'col', n: 'Col du Vent', g: 'mont', lv: 12, d: 'Les loups y chassent en meute.' },
+  { id: 'loups', n: 'Antre des Loups', g: 'mont', lv: 14, lair: 'w_alpha', d: 'Des os, et des yeux dans le noir.' },
+  { id: 'coeur', n: 'Cœur de la Montagne', g: 'mont', lv: 17, lair: 'w_colosse', d: 'Le sol bat comme un cœur.' },
+  { id: 'sommet', n: 'Sommet de Kurokage', g: 'mont', lv: 20, lair: 'w_yuki', d: 'Le toit du monde, et celle qui le garde.' },
+].map((z) => ({ ...z, x: WILD.nodes[z.id][0], y: WILD.nodes[z.id][1], r: WILD.nodes[z.id][2] }));
+WILD.zones = ZONES.map((z) => ({ id: z.id, n: z.n, g: z.g, lv: z.lv, x: z.x, y: z.y, r: z.r, lair: z.lair ? 1 : 0 }));
+const REGIONS = { foret: 'Forêt des Murmures', mont: 'Monts Kurokage' };
+// Campements de monstres : [lieu ou sentier, décalage x, décalage y, niveau, ennemis]
+const CAMPS = [
+  ['clair', 250, -250, 2, [['w_wolf', 3]]], ['clair', -350, 300, 3, [['s_grunt', 3]]],
+  ['cercle', 0, 0, 4, [['s_grunt', 3], ['s_archer', 1]]], ['f3', 0, 0, 5, [['w_wolf', 3]]],
+  ['etang', -820, 120, 6, [['s_onryo', 3]]], ['etang', 780, -260, 6, [['w_wolf', 4]]], ['bambou', 0, -150, 7, [['s_assassin', 2], ['s_dodger', 2]]],
+  ['ruines', 200, 200, 8, [['s_onryo', 3], ['s_mage', 1]]], ['f5', 0, 0, 7, [['w_wolf', 4]]],
+  ['m1', 300, 0, 2, [['w_wolf', 2]]], ['val', 150, 50, 4, [['s_grunt', 4], ['s_archer', 1]]], ['m3', 0, 0, 5, [['w_wolf', 4]]],
+  ['cb', 0, 0, 8, [['w_golem', 2]]], ['m5', 0, 0, 9, [['s_grunt', 3], ['s_knight', 1]]], ['belv', 120, -120, 10, [['w_wolf', 3], ['w_golem', 1]]],
+  ['m7', 0, 0, 11, [['s_archer', 2], ['s_dodger', 2]]], ['col', 100, 100, 12, [['w_wolf', 5]]], ['kb', 0, 0, 15, [['w_golem', 3]]],
+  ['m9', 0, 0, 16, [['s_onryo', 3], ['s_armure', 1]]],
+].map(([at, dx, dy, lv, l]) => ({ x: WILD.nodes[at][0] + dx, y: WILD.nodes[at][1] + dy, lv, l }));
+for (const z of ZONES) if (z.lair) CAMPS.push({ x: z.x, y: z.y, lv: z.lv, l: [[z.lair, 1]], lair: z.id });
+/** Distance (négative dedans) au sentier ou au lieu le plus proche. */
+function wildDist(x, y) {
+  let best = 1e9;
+  for (const [a, b] of WILD.edges) {
+    const A = WILD.nodes[a], B = WILD.nodes[b], dx = B[0] - A[0], dy = B[1] - A[1];
+    const t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (y - A[1]) * dy) / (dx * dx + dy * dy)));
+    const w = Math.min(A[2], B[2], 360);   // largeur du sentier entre deux lieux
+    best = Math.min(best, Math.hypot(x - A[0] - dx * t, y - A[1] - dy * t) - w, Math.hypot(x - A[0], y - A[1]) - A[2], Math.hypot(x - B[0], y - B[1]) - B[2]);
+  }
+  return best;
+}
+/** Région sauvage d'un point (ou '' dans les villes et sur la route). */
+const regionAt = (x, y) => (Math.abs(x) < 450 ? '' : x > 450 && (x > 7900 || (y > 5700 && y < 9000)) ? 'mont' : x < -450 && y > 2600 && (x < -7800 || (y > 5700 && y < 9000)) ? 'foret' : '');
+const inRoom = (x, y) => x > 6900 && x < 7800 && y < 2700;   // intérieurs (forge, guilde, boutique)
 const WALK = WALK_RAW.concat(C2_WALK, ROOM_WALK).map(sc4);
 const CELL = 100;
-const BX0 = Math.round(-7800 * K), BY0 = Math.round(-3300 * K), BX1 = Math.round(7800 * K), BY1 = Math.round(22000 * K);
+const BX0 = Math.round(-14400 * K), BY0 = Math.round(-3300 * K), BX1 = Math.round(17000 * K), BY1 = Math.round(22000 * K);
 const NX = (BX1 - BX0) / CELL, NY = (BY1 - BY0) / CELL;
 
 function rng(seed) {
@@ -98,6 +171,12 @@ function grid() {
     for (let j = Math.floor((y0 - BY0) / CELL); j < Math.ceil((y1 - BY0) / CELL); j++) {
       for (let i = Math.floor((x0 - BX0) / CELL); i < Math.ceil((x1 - BX0) / CELL); i++) g[j * NX + i] = 1;
     }
+  }
+  // terres sauvages : toutes les cases à l'intérieur des lieux et des sentiers
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const x = BX0 + i * CELL + CELL / 2, y = BY0 + j * CELL + CELL / 2;
+    if (!regionAt(x, y) && !(y > 6700 && y < 7500 && Math.abs(x) < 600)) continue;
+    if (wildDist(x, y) < 0) g[j * NX + i] = 1;
   }
   return g;
 }
@@ -528,5 +607,5 @@ const chapterDone = (stage) => byStage(TEXT.CHAPTER_DONE, stage);
 /** Murmure de la Porte selon l'avancement (ou null). */
 function whisper(stage, mi) { const l = byStage(TEXT.WHISPERS, stage); return l[Math.min(mi | 0, l.length - 1)] || null; }
 
-const CITY = { doors: DOORS, rooms: ROOMS, walk: WALK, lots: LOTS, bounds: [BX0, BY0, BX1, BY1], k: K };
-module.exports = { ROOMS, DOORS, K, CITY_R, GATE, NPCS, MISSIONS, SIDE_QUESTS, CHAT, CITY, buildObstacles, walkAt, TEXT, missionsFor, nextStageLines, chapterDone, whisper, chapterName };
+const CITY = { wild: WILD, regions: REGIONS, doors: DOORS, rooms: ROOMS, walk: WALK, lots: LOTS, bounds: [BX0, BY0, BX1, BY1], k: K };
+module.exports = { WILD, ZONES, REGIONS, CAMPS, wildDist, regionAt, inRoom, ROOMS, DOORS, K, CITY_R, GATE, NPCS, MISSIONS, SIDE_QUESTS, CHAT, CITY, buildObstacles, walkAt, TEXT, missionsFor, nextStageLines, chapterDone, whisper, chapterName };

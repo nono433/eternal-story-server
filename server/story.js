@@ -69,7 +69,9 @@ const TIER_MULT = [1, 1.2, 1.45, 1.75];
 // Montures : vitesse. Le kitsune se gagne par quête ; le loup et le golem s'achètent chez Yuki.
 const MOUNTS = { kitsune: { n: 'Kitsune', sp: 1.85 }, wolf: { n: 'Loup des neiges', sp: 1.6, pr: 900 }, golem: { n: 'Golem de pierre', sp: 1.35, pr: 2200, dr: 0.25 } };
 // Coffres secrets (ruelles et recoins) : on les ouvre en passant dessus.
-const CHESTS = [[-5380, 13520], [5360, 12680], [-60, 10790], [-160, 13320], [-2830, 12230], [4260, 170], [100, 16060], [3870, 15120], [-180, 8460], [2670, 13110], [-4550, -1420], [-3320, 14870]].map(([x, y], i) => ({ id: 'c' + i, x, y }));
+const CHESTS = [[-5380, 13520], [5360, 12680], [-60, 10790], [-160, 13320], [-2830, 12230], [4260, 170], [100, 16060], [3870, 15120], [-180, 8460], [2670, 13110], [-4550, -1420], [-3320, 14870],
+  // terres sauvages
+  [-2800, 6560], [-5600, 7900], [-10500, 7650], [-10750, 10850], [-11150, 3900], [-13500, 5850], [4550, 7750], [9650, 6450], [11000, 10450], [12400, 5600], [12850, 2250], [15400, 3950], [16050, 8050], [12950, -1000]].map(([x, y], i) => ({ id: 'c' + i, x, y }));
 // Sanctuaires (lanternes) : on les active en passant, puis on voyage de l'un à l'autre depuis la carte.
 const SHRINES = [
   { id: 'sh0', n: 'Sanctuaire de Haruka', x: 0, y: 900 },
@@ -80,6 +82,12 @@ const SHRINES = [
   { id: 'sh5', n: 'Shirogane', x: 1350, y: 12900 },
   { id: 'sh6', n: 'Shirogane sud', x: -3000, y: 13500 },
   { id: 'sh7', n: 'Quartier lointain', x: 1000, y: 14500 },
+  { id: 'sh8', n: 'Clairière des Murmures', x: -2000, y: 7350 },
+  { id: 'sh9', n: 'Étang de la Lune', x: -8950, y: 7250 },
+  { id: 'sh10', n: 'Temple englouti', x: -9850, y: 10000 },
+  { id: 'sh11', n: 'Camp des Grimpeurs', x: 8750, y: 7300 },
+  { id: 'sh12', n: 'Belvédère', x: 11700, y: 5600 },
+  { id: 'sh13', n: 'Col du Vent', x: 11950, y: 2950 },
 ];
 const NIGHT_PERIOD = 600;   // secondes : un jour complet (nuit = les 40 % de la fin)
 const isNight = () => ((Date.now() / 1000 / NIGHT_PERIOD) % 1) >= 0.6;
@@ -189,7 +197,7 @@ class StoryWorld extends World {
       if (!City.walkAt(x + dx / l * 60, y + dy / l * 60)) return true;
     }
     const high = h >= PK.HIGH || (top >= 0 && h >= top - PK.STEP);   // assez haut pour passer au-dessus des murs de la rue
-    for (const o of this.obs) {
+    for (const o of this.obsNear(x, y)) {
       if (high && o.k === 'bld') continue;
       const rr = o.r + pr, dx = x - o.x;
       if (dx > rr || dx < -rr) continue;   // rejet rapide (la ville compte plusieurs milliers d'obstacles)
@@ -198,6 +206,20 @@ class StoryWorld extends World {
       if (d2 < R2) { const ox = p.x - o.x, oy = p.y - o.y; if (d2 < ox * ox + oy * oy) return true; }
     }
     return false;
+  }
+
+  /** Obstacles proches d'un point (table par cases de 400, refaite quand la liste change). */
+  obsNear(x, y) {
+    if (this._obRef !== this.obs || this._obN !== this.obs.length) {
+      this._obRef = this.obs; this._obN = this.obs.length; this._ob = new Map();
+      for (const o of this.obs) {
+        const q = o.r + 40;
+        for (let i = Math.floor((o.x - q) / 400); i <= Math.floor((o.x + q) / 400); i++) for (let j = Math.floor((o.y - q) / 400); j <= Math.floor((o.y + q) / 400); j++) {
+          const k = i * 4096 + j; const l = this._ob.get(k); if (l) l.push(o); else this._ob.set(k, [o]);
+        }
+      }
+    }
+    return this._ob.get(Math.floor(x / 400) * 4096 + Math.floor(y / 400)) || [];
   }
 
   walk(p, nx, ny) {
@@ -361,6 +383,15 @@ class StoryWorld extends World {
   respawn(p, first) {
     p.x = 0; p.y = Math.round(1300 * City.K);
     if (process.env.EA_START) { const q = process.env.EA_START.split(',').map(Number); if (q.length === 2 && q.every(Number.isFinite)) { p.x = q[0]; p.y = q[1]; } }   // test : départ ailleurs
+    if (!first && p.fell && City.regionAt(p.fell.x, p.fell.y)) {   // tombé dans les terres sauvages : on repart du sanctuaire activé le plus proche
+      let bd = 1e12;
+      for (const sh of SHRINES) {
+        if (!(p.story.fts || []).includes(sh.id)) continue;
+        const d = hyp(sh.x - p.fell.x, sh.y - p.fell.y);
+        if (d < bd) { bd = d; p.x = sh.x + 60; p.y = sh.y; }
+      }
+    }
+    p.fell = null;
     p.h = 0; p.vz = 0; p.air = false; p.climb = null; p.jm = 0;
     p.alive = true;
     p.hp = p.maxHp;
@@ -385,15 +416,17 @@ class StoryWorld extends World {
     if (process.env.EA_DEBUG) console.log('KILL', src && src.d ? src.d.name : src, p.maxHp, src && src.atk);
     if (!p.alive) return;
     p.alive = false;
+    p.fell = { x: p.x, y: p.y };
     p.hp = 0;
     p.respawnT = 4;
     this.resetSkillState(p);
     p.input.atk = false;
     this.emit({ e: 'die', x: p.x, y: p.y, t: -1, r: p.r, boss: 0 });
     p.send({ t: 'dead', by: src && src.d ? src.d.name : '', wait: p.respawnT });
-    p.send({ t: 'note', m: "Tu es tombé... retour sur la place. (Aucune perte en mode histoire.)" });
+    p.send({ t: 'note', m: City.regionAt(p.x, p.y) ? "Tu es tombé... retour au sanctuaire activé le plus proche. (Aucune perte en mode histoire.)" : "Tu es tombé... retour sur la place. (Aucune perte en mode histoire.)" });
     // la mission en cours recommence : on retire ses ennemis, ils reviendront à ton retour sur place
     for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
+    this.resetWild();
     this.boss = null;
     this.projectiles.length = 0;
     this.q.gi = 0; this.q.spawned = false; this.q.ids = new Set();
@@ -405,6 +438,7 @@ class StoryWorld extends World {
   killMonster(m, src) {
     const was = !m.dead;
     super.killMonster(m, src);
+    if (was && m.camp) m.camp.k++;
     if (was && m.affix === 'explosive') {
       this.blasts = this.blasts || [];
       this.blasts.push({ x: m.x, y: m.y, r: 170, t: 1.0, att: { atk: m.atk, crit: 0, cdmg: 150, src: m }, m });
@@ -453,6 +487,9 @@ class StoryWorld extends World {
     }
     if (process.env.EA_DEBUG) console.log('PROPS kept', n, 'of', list.length);
   }
+
+  /** Ennemis de la mission en cours (les monstres des terres sauvages ne comptent pas). */
+  foesLeft() { let n = 0; for (const m of this.monsters.values()) if (!m.wild) n++; return n; }
 
   mission() { return City.missionsFor(this.owner.story.stage | 0)[this.owner.story.mi | 0] || null; }
 
@@ -549,7 +586,7 @@ class StoryWorld extends World {
     if (M) {
       qt = (this.side ? 'Annexe : ' : '') + M.title;
       if (this.q.state === 'active') {
-        qo = `${M.obj}  (${this.monsters.size > 0 ? this.monsters.size + ' ennemis' : 'rejoins la zone'})`;
+        qo = `${M.obj}  (${this.foesLeft() > 0 ? this.foesLeft() + ' ennemis' : 'rejoins la zone'})`;
         qx = M.where.x; qy = M.where.y; qr = M.where.r;
         const si = this.specialInfo(M);
         if (si) {
@@ -569,12 +606,14 @@ class StoryWorld extends World {
       [qt, qo] = City.chapterDone(S.stage);
       const g = this.npc('lina'); qx = g.x; qy = g.y; qr = 160; qn = 'lina';
     }
+    const S2 = this.explore(p);
+    if (S2.free) { qt = S2.qt; qo = S2.qo; qx = S2.qx; qy = S2.qy; qr = S2.qr; qn = ''; }
     p.send({
-      t: 'story', night: isNight() ? 1 : 0, mk: this.curMount(p), mo: this.ownedMounts(p).length,
+      t: 'story', free: S2.free ? 1 : 0, zd: S.zd || [], lairs: S.lairs || {}, lz: S2.lz, evt: this.ev ? { x: this.ev.x, y: this.ev.y, n: this.ev.up ? `Referme la brèche : ${S2.evn} ennemis` : 'Brèche d\'ombre', t: Math.ceil(this.ev.t) } : 0, night: isNight() ? 1 : 0, mk: this.curMount(p), mo: this.ownedMounts(p).length,
       ch: CHESTS.filter((c) => !(S.chests || []).includes(c.id) && hyp(p.x - c.x, p.y - c.y) < 1500).map((c) => [c.x, c.y]), chn: (S.chests || []).length, cht: CHESTS.length,
       fts: SHRINES.map((s, i) => ({ i, n: s.n, x: s.x, y: s.y, u: (S.fts || []).includes(s.id) ? 1 : 0 })),
-      diff: S.diff == null ? 1 : S.diff | 0, mount: S.mount | 0, gold: S.gold | 0, lvl: S.lvl, xp: Math.floor(S.xp), xpn: R.storyXpToNext(S.lvl), stage: S.stage, wpn: S.wpn, cls: S.cls, chap: City.chapterName(S.stage),
-      mi: S.mi | 0, qt, qo, qx, qy, qr, qn, sq, qi: spi && spi.qi ? spi.qi : undefined, qtm: spi ? spi.qtm : undefined, ttl: S.title || '', aura: S.aura || '', sqn: (this.side || this.q.state !== 'idle') ? [] : sqn, left: this.monsters.size,
+      diff: S.diff == null ? 1 : S.diff | 0, mount: S.mount | 0, gold: S.gold | 0, lvl: S.lvl, xp: Math.floor(S.xp), xpn: R.storyXpToNext(S.lvl), stage: S.stage, wpn: S.wpn, cls: S.cls, chap: S2.free ? S2.chap : City.chapterName(S.stage),
+      mi: S.mi | 0, qt, qo, qx, qy, qr, qn, sq, qi: spi && spi.qi ? spi.qi : undefined, qtm: spi ? spi.qtm : undefined, ttl: S.title || '', aura: S.aura || '', sqn: (this.side || this.q.state !== 'idle') ? [] : sqn, left: this.foesLeft(),
       tr: S.tree || {}, tp: ST.free(S.tree || {}, S.lvl, S.bonusTp), tpm: ST.pointsTotal(S.lvl, S.bonusTp), tree: full ? ST.clientInfo() : undefined,
       npcs: full ? City.NPCS.map((n) => ({ id: n.id, name: n.name, role: n.role, x: n.x, y: n.y, skin: n.skin, a: n.a, b: ((City.CHAT[n.id] || {}).wait || []).filter((l) => typeof l === 'string' && l.length < 120).slice(0, 4) })) : undefined,   // b : petites phrases dites quand on passe à côté
       classes: full ? Object.entries(R.STORY_CLASSES).map(([k, c]) => ({ k, n: c.name, d: c.desc, w: c.weapon, c: c.color })) : undefined,
@@ -685,7 +724,7 @@ class StoryWorld extends World {
       const S = p.story;
       const xp = Math.floor(Q.xp * 1.0 * (1 + (S.stage - 1) * 0.5) * (isNight() ? 1.3 : 1));
       const tpw = Q.tp | 0;
-      S.bonusTp = Math.min(60, (S.bonusTp | 0) + tpw);
+      S.bonusTp = Math.min(120, (S.bonusTp | 0) + tpw);
       const gq = Math.round((60 + 30 * (S.stage - 1) + 20 * (S.mi | 0)) * (isNight() ? 1.3 : 1));
       S.gold = (S.gold | 0) + gq;
       const lv = p.gainStoryXp(xp);
@@ -722,7 +761,7 @@ class StoryWorld extends World {
       const mxp = Math.floor(M.xp * 1.0 * (1 + (st0 - 1) * 0.5) * (isNight() ? 1.3 : 1));
       const bossBonus = M.id === 'm3' && st0 >= 2;
       const gm = Math.round((100 + 60 * mi0 + 80 * (st0 - 1)) * (isNight() ? 1.3 : 1) * (bossBonus ? 2.5 : 1));
-      if (bossBonus) { S.bonusTp = Math.min(60, (S.bonusTp | 0) + 2); p.send({ t: 'note', m: 'Butin du boss : or x2,5 et +2 points de stats !' }); }
+      if (bossBonus) { S.bonusTp = Math.min(120, (S.bonusTp | 0) + 2); p.send({ t: 'note', m: 'Butin du boss : or x2,5 et +2 points de stats !' }); }
       S.gold = (S.gold | 0) + gm;
       const lv = p.gainStoryXp(mxp);
       p.send({ t: 'note', m: `Mission accomplie : ${M.title}  (+${mxp} XP d'histoire)` });
@@ -1074,7 +1113,7 @@ class StoryWorld extends World {
   switchSlot(p, i) {
     i = i | 0;
     if (!p || i < 0 || i > 2 || i === p.slotCur) return;
-    if (this.q.state === 'active' && this.monsters.size > 0) { p.send({ t: 'note', m: "Termine d'abord le combat en cours avant de changer de sauvegarde." }); return; }
+    if (this.q.state === 'active' && this.foesLeft() > 0) { p.send({ t: 'note', m: "Termine d'abord le combat en cours avant de changer de sauvegarde." }); return; }
     const nx = p.slots[i];
     if (nx && nx.cls && this.takenClasses(p).includes(nx.cls)) { p.send({ t: 'note', m: `Cette sauvegarde est une classe (${R.STORY_CLASSES[nx.cls].name}) déjà prise dans la salle.` }); return; }
     p.slots[p.slotCur] = p.story;
@@ -1086,7 +1125,7 @@ class StoryWorld extends World {
     p.riding = false; p.mStep = -1; p.mBuf = null; p.ult = 0; p.talkT = 0; p.sdT = 0; p.sdCd = 0;
     for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
     this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
-    this.side = null;
+    this.side = null; this.resetWild();
     p.recompute();
     this.respawn(p, false);
     this.resumeFromSave(p);
@@ -1098,7 +1137,7 @@ class StoryWorld extends World {
   resetStory(p) {
     if (!p) return;
     p.story.tree = {};
-    p.story.bonusTp = 0; p.story.gold = 0; p.story.wt = 0; p.story.mount = 0; p.story.mo = []; p.story.mk = ''; p.story.chests = []; p.story.fts = []; p.riding = false; p.story.lvl = 1; p.story.xp = 0; p.story.stage = 1; p.story.mi = 0; p.story.cls = ''; p.story.wpn = 'dagger'; p.story.pos = null; p.story.qs = null; p.story.sqd = []; p.story.sqa = ''; this.side = null;
+    p.story.bonusTp = 0; p.story.gold = 0; p.story.wt = 0; p.story.mount = 0; p.story.mo = []; p.story.mk = ''; p.story.chests = []; p.story.fts = []; p.story.zd = []; p.story.lairs = {}; p.story.free = undefined; this.resetWild(); p.riding = false; p.story.lvl = 1; p.story.xp = 0; p.story.stage = 1; p.story.mi = 0; p.story.cls = ''; p.story.wpn = 'dagger'; p.story.pos = null; p.story.qs = null; p.story.sqd = []; p.story.sqa = ''; this.side = null;
     p.mStep = -1; p.mBuf = null; p.ult = 0; p.talkT = 0;
     for (const m of [...this.monsters.values()]) { m.dead = true; this.monsters.delete(m.id); }
     this.q = { state: 'idle', gi: 0, spawned: false, ids: new Set(), total: 0 };
@@ -1356,6 +1395,7 @@ class StoryWorld extends World {
   }
 
   setDifficulty(p, d) {
+    if (d === 9) return this.toggleFree(p);   // (le client envoie 9 pour changer de suivi : histoire / exploration libre)
     d = Math.max(0, Math.min(2, d | 0));
     p.story.diff = d;
     try { p.save(); } catch (e) { /* ignore */ }
@@ -1461,7 +1501,7 @@ class StoryWorld extends World {
   toggleMount(p) {
     if (!p.alive || this.ownedMounts(p).length === 0) { if (p.alive) p.send({ t: 'note', m: "Tu n'as pas de monture : vaincs le Kitsune (quête de Daigo) ou achète-en une chez Yuki." }); return; }
     if (p.climb || p.air || p.sdT > 0) return;
-    if (p.x > 6500) { p.send({ t: 'note', m: 'Pas de monture à l\'intérieur des bâtiments.' }); return; }
+    if (City.inRoom(p.x, p.y)) { p.send({ t: 'note', m: 'Pas de monture à l\'intérieur des bâtiments.' }); return; }
     p.riding = !p.riding;
     const mk = this.curMount(p);
     p.rideKind = mk;
@@ -1472,7 +1512,7 @@ class StoryWorld extends World {
   /** Coffres secrets, sanctuaires, voyage rapide. */
   secrets(p) {
     const S = p.story; S.chests = S.chests || []; S.fts = S.fts || [];
-    if (!p.alive || p.x > 6500) return;
+    if (!p.alive || City.inRoom(p.x, p.y)) return;
     for (const c of CHESTS) {
       if (S.chests.includes(c.id) || hyp(p.x - c.x, p.y - c.y) > 110) continue;
       S.chests.push(c.id);
@@ -1497,7 +1537,8 @@ class StoryWorld extends World {
     const S = p.story; i = i | 0;
     const sh = SHRINES[i];
     if (!p.alive || !sh || !(S.fts || []).includes(sh.id)) return;
-    if (this.q.state === 'active' || this.monsters.size > 0 || p.x > 6500 || p.climb || p.air) { p.send({ t: 'note', m: 'Impossible de voyager pendant un combat ou à l\'intérieur.' }); return; }
+    const danger = [...this.monsters.values()].some((m) => (m.target === p || !m.wild) && hyp(m.x - p.x, m.y - p.y) < 1500);
+    if (danger || City.inRoom(p.x, p.y) || p.climb || p.air) { p.send({ t: 'note', m: 'Impossible de voyager pendant un combat ou à l\'intérieur.' }); return; }
     p.riding = false; p.x = sh.x + 60; p.y = sh.y; p.doorCd = 1.6;
     this.emit({ e: 'tp', x: p.x, y: p.y, id: p.id });
     p.send({ t: 'note', m: `Voyage rapide : ${sh.n}` });
@@ -1505,7 +1546,7 @@ class StoryWorld extends World {
   }
 
   doors(p, dt) {
-    if (p.riding && (!p.alive || p.x > 6500)) p.riding = false;
+    if (p.riding && (!p.alive || City.inRoom(p.x, p.y))) p.riding = false;
     p.doorCd = Math.max(0, (p.doorCd || 0) - dt);
     if (p.doorCd > 0 || !p.alive || p.climb || p.air) return;
     for (const d of City.DOORS) {
@@ -1518,6 +1559,237 @@ class StoryWorld extends World {
     for (const d of City.DOORS) {
       const r = City.ROOMS[d.id];
       if (hyp(p.x - r.exit.x, p.y - r.exit.y) < 100) { p.x = d.back.x; p.y = d.back.y; p.doorCd = 1.6; this.emit({ e: 'tp', x: p.x, y: p.y, id: p.id }); return; }
+    }
+  }
+
+  // ---------------------------------------------------------------
+  //  MONDE OUVERT : campements, tanières, lieux à découvrir, brèches d'ombre et suivi « exploration libre »
+  // ---------------------------------------------------------------
+  resetWild() { this.camps = null; this.ev = null; this.evT = 90; }
+
+  /** Un ennemi des terres sauvages : il ne voit pas loin et ne s'éloigne pas de son territoire. */
+  spawnWild(type, lvl, x, y, camp) {
+    const m = this.spawnMonster(type, lvl, x, y);
+    m.wild = true; m.camp = camp;
+    m.d = { ...m.d, aggro: Math.min(m.d.aggro, camp && camp.lair ? 700 : 620) };
+    return m;
+  }
+
+  updateWild(dt) {
+    if (!this.camps) this.camps = City.CAMPS.map((c) => ({ ...c, up: false, k: 0, n: 0, t: 0 }));
+    this.wildT = (this.wildT || 0) - dt;
+    for (const c of this.camps) if (c.t > 0) c.t -= dt;
+    this.updateRift(dt);
+    if (this.wildT > 0) return;
+    this.wildT = 0.5;
+    const ps = [...this.players.values()].filter((p) => p.alive && p.story && p.story.cls);
+    for (const c of this.camps) {
+      let near = 1e9, who = null;
+      for (const p of ps) { const d = hyp(p.x - c.x, p.y - c.y); if (d < near) { near = d; who = p; } }
+      if (!c.up) {
+        if (near > 1650 || c.t > 0) continue;
+        c.up = true; c.k = 0; c.n = 0;
+        const total = c.l.reduce((a, [, q]) => a + q, 0);
+        const lv = Math.max(c.lv, Math.floor((who.story.lvl | 0) * 0.5));   // jamais ridicule, même pour un héros très avancé
+        for (const [type, q] of c.l) for (let i = 0; i < q; i++) {
+          let x = c.x, y = c.y;
+          if (!c.lair) for (let tr = 0; tr < 12; tr++) {
+            const a = (c.n / total) * TAU + rnd(-0.5, 0.5), d = rnd(110, 260);
+            x = c.x + Math.cos(a) * d; y = c.y + Math.sin(a) * d;
+            if (City.walkAt(x, y)) break;
+            x = c.x; y = c.y;
+          }
+          this.spawnWild(type, lv, x, y, c); c.n++;
+        }
+        continue;
+      }
+      if (c.k >= c.n) {   // campement nettoyé : il se repeuple plus tard
+        c.up = false; c.t = c.lair ? 480 : 200;
+        if (c.lair) this.lairDone(c);
+        continue;
+      }
+      let alive = false;
+      for (const m of this.monsters.values()) if (m.camp === c) { m.age = Math.min(m.age, 10); alive = true; if (c.lair && m.target && this.boss !== m && !c.seen) this.lairIntro(c, m); }
+      if (near > 2600 || !alive) {
+        for (const m of [...this.monsters.values()]) if (m.camp === c) { if (this.boss === m) this.boss = null; m.dead = true; this.monsters.delete(m.id); }
+        c.up = false; c.seen = false;
+      }
+    }
+    for (const p of ps) this.discover(p);
+  }
+
+  /** Le maître d'une tanière te remarque : barre de boss et annonce. */
+  lairIntro(c, m) {
+    if (this.boss && !this.boss.wild && this.monsters.has(this.boss.id)) return;   // un Gardien de l'histoire est déjà là : il garde la barre de boss
+    c.seen = true;
+    this.boss = m;
+    this.emit({ e: 'wave', x: m.x, y: m.y, n: 1, boss: 1, nm: m.d.name, ph: m.d.phases ? m.d.phases.map((ph) => ph.at) : undefined });
+  }
+
+  lairDone(c) {
+    c.seen = false;
+    const z = City.ZONES.find((q) => q.id === c.lair);
+    for (const p of this.players.values()) {
+      if (hyp(p.x - c.x, p.y - c.y) > 1800) continue;
+      const S = p.story; S.lairs = S.lairs || {};
+      const first = !S.lairs[c.lair];
+      S.lairs[c.lair] = (S.lairs[c.lair] | 0) + 1;
+      const gold = Math.round((first ? 260 : 110) + c.lv * (first ? 26 : 12)), xp = Math.round((first ? 120 : 45) + c.lv * (first ? 22 : 9)), tp = first ? 4 : 0;
+      S.gold = (S.gold | 0) + gold; S.bonusTp = Math.min(120, (S.bonusTp | 0) + tp);
+      const lv = p.gainStoryXp(xp);
+      p.potions = Math.min(MARKET_MAX, (p.potions | 0) + 1); p.meDirty = true;
+      p.send({ t: 'qdone2', title: z.n, hd: first ? 'TANIÈRE CONQUISE' : 'TANIÈRE VIDÉE', xp, tp, gold });
+      if (first && City.ZONES.every((q) => !q.lair || S.lairs[q.id])) {
+        S.titles = [...new Set([...(S.titles || []), 'Maître des terres sauvages'])]; S.title = 'Maître des terres sauvages';
+        p.send({ t: 'note', m: 'Nouveau titre : « Maître des terres sauvages » ! Les 5 tanières sont tombées.' });
+      }
+      if (lv) this.emit({ e: 'lvl', x: p.x, y: p.y, id: p.id });
+      p.dirty = true; p.urgent = true;
+      this.sendStory(p);
+    }
+    this.emit({ e: 'victory', x: c.x, y: c.y });
+  }
+
+  /** Nouveau lieu ou changement de région. */
+  discover(p) {
+    const S = p.story; S.zd = S.zd || [];
+    const rg = City.regionAt(p.x, p.y);
+    if (rg !== (p.rgPrev || '')) {
+      p.rgPrev = rg;
+      if (rg) p.send({ t: 'zone', n: City.REGIONS[rg], d: rg === 'mont' ? 'Région montagneuse, niveaux 3 à 20' : 'Région boisée, niveaux 2 à 9', new: 0 });
+    }
+    if (!rg) return;
+    for (const z of City.ZONES) {
+      if (S.zd.includes(z.id) || hyp(p.x - z.x, p.y - z.y) > (z.lair ? z.r + 700 : z.r * 0.95)) continue;   // tanière : annoncée dès le couloir, avant le combat
+      S.zd.push(z.id);
+      const xp = 30 + z.lv * 9;
+      const lv = p.gainStoryXp(xp);
+      p.send({ t: 'zone', n: z.n, d: z.d, new: 1, xp, lv: z.lv, hard: z.lv > (S.lvl | 0) + 3 ? 1 : 0, c: S.zd.length, t2: City.ZONES.length });
+      if (lv) this.emit({ e: 'lvl', x: p.x, y: p.y, id: p.id });
+      if (S.zd.length === City.ZONES.length) {
+        S.bonusTp = Math.min(120, (S.bonusTp | 0) + 5);
+        S.titles = [...new Set([...(S.titles || []), 'Explorateur'])]; S.title = 'Explorateur';
+        p.send({ t: 'note', m: 'Tous les lieux sont découverts ! Nouveau titre « Explorateur » et +5 points de stats.' });
+      }
+      p.dirty = true; p.urgent = true;
+      this.sendStory(p);
+    }
+  }
+
+  /** Brèches d'ombre : de temps en temps, une faille s'ouvre près du héros. La refermer rapporte une récompense. */
+  updateRift(dt) {
+    const o = this.owner;
+    if (!o || !o.story || !o.story.cls || !this.players.has(o.id)) return;
+    const E = this.ev;
+    if (!E) {
+      this.evT = (this.evT === undefined ? 90 : this.evT) - dt;
+      if (this.evT > 0) return;
+      this.evT = 20;
+      if (!o.alive || o.talkT > 0 || City.inRoom(o.x, o.y) || this.foesLeft() > 0 || (this.boss && this.monsters.has(this.boss.id))) return;
+      for (let i = 0; i < 24; i++) {
+        const a = rnd(0, TAU), d = rnd(650, 1100), x = Math.round(o.x + Math.cos(a) * d), y = Math.round(o.y + Math.sin(a) * d);
+        if (![[0, 0], [170, 0], [-170, 0], [0, 170], [0, -170]].every(([u, v]) => City.walkAt(x + u, y + v)) || this.roofTopAt(x, y) >= 0) continue;
+        if (City.CAMPS.some((c) => hyp(c.x - x, c.y - y) < (c.lair ? 1000 : 450))) continue;
+        this.ev = { x, y, t: 150, up: false, w: 0, camp: { k: 0, n: 0 } };
+        for (const p of this.players.values()) p.send({ t: 'note', m: 'Une brèche d\'ombre s\'ouvre près de toi ! Referme-la avant qu\'elle ne disparaisse.' });
+        this.sendStoryAll();
+        return;
+      }
+      return;
+    }
+    E.t -= dt;
+    if (!E.up) {
+      if (E.t <= 0) { this.ev = null; this.evT = rnd(120, 200); this.sendStoryAll(); return; }
+      let close = false;
+      for (const p of this.players.values()) if (p.alive && hyp(p.x - E.x, p.y - E.y) < 480) close = true;
+      if (!close) return;
+      E.up = true; E.t = 120;
+    }
+    if (E.t <= 0) {
+      for (const m of [...this.monsters.values()]) if (m.camp === E.camp) { m.dead = true; this.monsters.delete(m.id); }
+      for (const p of this.players.values()) p.send({ t: 'note', m: 'La brèche s\'est refermée toute seule...' });
+      this.ev = null; this.evT = rnd(120, 200); this.sendStoryAll(); return;
+    }
+    for (const m of this.monsters.values()) if (m.camp === E.camp) m.age = Math.min(m.age, 10);
+    if (E.camp.k < E.camp.n) return;
+    if (E.w < 2) {
+      E.w++;
+      const lv = Math.max(1, Math.round((o.story.lvl | 0) * 0.85)), set = lv < 4 ? ['s_grunt', 's_grunt', 's_grunt', 's_dodger'] : lv < 10 ? ['s_grunt', 's_dodger', 's_archer', 's_assassin'] : ['s_onryo', 's_dodger', 's_mage', 's_assassin'];
+      const n = 3 + E.w;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU, x = E.x + Math.cos(a) * 130, y = E.y + Math.sin(a) * 130;
+        const m = this.spawnWild(set[i % set.length], lv, x, y, E.camp);
+        m.rift = true; m.target = this.nearestAlive(E.x, E.y); E.camp.n++;
+      }
+      this.emit({ e: 'wave', x: E.x, y: E.y, n: E.w, boss: 0, nm: '' });
+      this.sendStoryAll();
+      return;
+    }
+    for (const p of this.players.values()) {   // brèche refermée
+      if (hyp(p.x - E.x, p.y - E.y) > 1800) continue;
+      const S = p.story, xp = 40 + (S.lvl | 0) * 9, gold = 60 + (S.lvl | 0) * 8, tp = Math.random() < 0.34 ? 1 : 0;
+      S.gold = (S.gold | 0) + gold; S.bonusTp = Math.min(120, (S.bonusTp | 0) + tp);
+      const up = p.gainStoryXp(xp);
+      p.send({ t: 'qdone2', title: 'Brèche d\'ombre', hd: 'BRÈCHE REFERMÉE', xp, tp, gold });
+      if (up) this.emit({ e: 'lvl', x: p.x, y: p.y, id: p.id });
+      p.dirty = true;
+    }
+    this.emit({ e: 'victory', x: E.x, y: E.y });
+    this.ev = null; this.evT = rnd(150, 240);
+    this.sendStoryAll();
+  }
+
+  /** Suivi affiché en haut à gauche : l'histoire, ou l'exploration (choisie par le joueur, ou automatique dans les terres sauvages). */
+  explore(p) {
+    const S = p.story, zd = S.zd || [], lairs = S.lairs || {}, rg = City.regionAt(p.x, p.y);
+    const evn = this.ev ? this.ev.camp.n - this.ev.camp.k : 0;
+    const lz = (this.camps || []).filter((c) => c.lair && c.t > 0).map((c) => c.lair);   // tanières vides pour l'instant
+    const free = S.free === 1 || (S.free === undefined && !!rg && this.q.state !== 'active');
+    if (!free) return { free, evn, lz };
+    const nL = City.ZONES.filter((z) => z.lair).length, dL = City.ZONES.filter((z) => z.lair && lairs[z.id]).length;
+    const near = (l) => l.reduce((b, z) => { const d = hyp(z.x - p.x, z.y - p.y); return !b || d < b.d ? { z, d } : b; }, null);
+    const chap = `Exploration libre  -  lieux ${zd.length}/${City.ZONES.length}, tanières ${dL}/${nL}`;
+    if (this.ev) return { free, evn, lz, chap, qt: 'Brèche d\'ombre', qo: this.ev.up ? `Élimine les ennemis (${evn})` : 'Approche-toi pour la refermer', qx: this.ev.x, qy: this.ev.y, qr: 200 };
+    // d'abord la tanière déjà trouvée et à ton niveau, sinon le prochain lieu inconnu accessible
+    const lv = S.lvl | 0;
+    const la = near(City.ZONES.filter((z) => z.lair && zd.includes(z.id) && !lairs[z.id] && z.lv <= lv + 2));
+    const un = near(City.ZONES.filter((z) => !zd.includes(z.id) && z.lv <= lv + 3)) || near(City.ZONES.filter((z) => !zd.includes(z.id)));
+    const t = la && (!un || la.d < 2500) ? { z: la.z, qt: la.z.n, qo: `Vaincre le maître des lieux (niveau ${la.z.lv})` } : un ? { z: un.z, qt: 'Lieu inconnu', qo: `${City.REGIONS[un.z.g]}, niveau conseillé ${un.z.lv}` } : null;
+    if (t) return { free, evn, lz, chap, qt: t.qt, qo: t.qo, qx: t.z.x, qy: t.z.y, qr: t.z.r };
+    const rl = near(City.ZONES.filter((z) => z.lair && !lz.includes(z.id)));
+    if (rl) return { free, evn, lz, chap, qt: rl.z.n, qo: 'La tanière est de nouveau occupée', qx: rl.z.x, qy: rl.z.y, qr: rl.z.r };
+    return { free, evn, lz, chap, qt: 'Les terres sont calmes', qo: 'Promène-toi, une brèche finira par s\'ouvrir', qx: p.x, qy: p.y, qr: 100 };
+  }
+
+  toggleFree(p) {
+    const now = this.explore(p).free;
+    p.story.free = now ? 0 : 1; p.dirty = true;
+    p.send({ t: 'note', m: now ? 'Suivi : histoire principale.' : 'Suivi : exploration libre. L\'histoire t\'attend, reprends-la quand tu veux.' });
+    this.sendStory(p);
+  }
+
+  /** Les monstres des terres sauvages restent dans les sentiers et rentrent chez eux si on s'enfuit. */
+  updateMonster(m, dt) {
+    if (!m.wild) return super.updateMonster(m, dt);
+    const ox = m.x, oy = m.y;
+    if (m.goHome) {
+      m.target = null; m.state = 'idle'; m.dash = null;
+      m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.25 * dt);
+      m.ang = Math.atan2(m.hy - m.y, m.hx - m.x);
+      this.moveMonster(m, m.hx, m.hy, 1.2, dt);
+      m.homeT = (m.homeT || 0) + dt;
+      if (m.homeT > 8) { m.x = m.hx; m.y = m.hy; }
+      if (hyp(m.x - m.hx, m.y - m.hy) < 60) { m.goHome = false; m.homeT = 0; }
+    } else {
+      if (!m.target && m.hp < (m.hpSeen === undefined ? m.maxHp : m.hpSeen)) m.target = this.nearestAlive(m.x, m.y);   // touché de loin : il réagit
+      super.updateMonster(m, dt);
+      if (!m.rift && hyp(m.x - m.hx, m.y - m.hy) > (m.camp && m.camp.lair ? 1150 : 1050)) { m.goHome = true; if (this.boss === m) { this.boss = null; m.camp.seen = false; } }
+    }
+    m.hpSeen = m.hp;
+    // murs de la montagne : on glisse le long
+    if (!City.walkAt(m.x, m.y) && City.walkAt(ox, oy)) {
+      if (City.walkAt(m.x, oy)) m.y = oy; else if (City.walkAt(ox, m.y)) m.x = ox; else { m.x = ox; m.y = oy; }
+      m.kx = 0; m.ky = 0;
     }
   }
 
@@ -1542,6 +1814,7 @@ class StoryWorld extends World {
     this.updateBlasts(dt);
     super.tick(dt);
     this.updateMission(dt);
+    this.updateWild(dt);
     this.sendT = (this.sendT || 0) - dt;
     if (this.sendT <= 0) { this.sendT = 1.0; for (const q of this.players.values()) { this.sendStory(q); this.trackSave(q); } }
   }

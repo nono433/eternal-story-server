@@ -1028,6 +1028,130 @@ const MONSTERS = {
       ] },
     ],
   },
+  // ===================== Terres sauvages : bêtes et maîtres des tanières =====================
+  w_wolf: {
+    name: 'Loup noir', tier: 'normal', story: true, hpM: 0.4, atkM: 0.7, defM: 0.5, speed: 245, r: 22, aggro: 620,
+    xpM: 1.3, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'bite', shape: 'cone', range: 72, arc: 90, wind: 0.38, rec: 0.4, cd: 1.3, mult: 0.9 },
+      { id: 'leap', shape: 'lunge', range: 380, minRange: 120, wind: 0.42, rec: 0.7, cd: 4, mult: 1.3, dist: 320, dur: 0.18 },
+    ],
+  },
+  w_golem: {
+    name: 'Golem de pierre', tier: 'normal', story: true, hpM: 1.3, atkM: 1.3, defM: 1.6, speed: 105, r: 36, aggro: 560,
+    xpM: 3, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'punch', shape: 'cone', range: 110, arc: 110, wind: 0.7, rec: 0.7, cd: 2.2, mult: 1.3 },
+      { id: 'slam', shape: 'circle', radius: 170, range: 130, wind: 0.95, rec: 0.9, cd: 5.5, mult: 1.7, danger: true },
+    ],
+  },
+  w_renard: {
+    name: 'Kyūbi, le Renard menteur', tier: 'boss', story: true, hpM: 8, atkM: 1.4, defM: 1.2, speed: 240, r: 56, aggro: 900,
+    xpM: 12, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'claw', shape: 'cone', range: 150, arc: 120, wind: 0.5, rec: 0.4, cd: 1.6, mult: 1.2 },
+      { id: 'pounce', shape: 'lunge', range: 560, minRange: 180, wind: 0.5, rec: 0.7, cd: 4.5, mult: 1.6, dist: 460, dur: 0.24 },
+      { id: 'fire', shape: 'proj', range: 760, minRange: 200, wind: 0.7, rec: 0.5, cd: 5, mult: 1.0, speed: 600, pr: 'shadow', count: 6, spread: 75 },
+    ],
+    phases: [
+      { at: 0.45, name: "Les feux follets s'éveillent", speed: 1.15, enrage: true, abilities: [
+        { id: 'claw', shape: 'cone', range: 155, arc: 140, wind: 0.42, rec: 0.35, cd: 1.3, mult: 1.3 },
+        { id: 'pounce', shape: 'lunge', range: 600, minRange: 160, wind: 0.42, rec: 0.6, cd: 3.4, mult: 1.7, dist: 480, dur: 0.22, danger: true },
+        { id: 'fire', shape: 'proj', range: 800, minRange: 180, wind: 0.6, rec: 0.45, cd: 4, mult: 1.1, speed: 650, pr: 'shadow', count: 10, spread: 130 },
+        { id: 'wisps', shape: 'zone', range: 800, radius: 105, count: 6, scatter: 280, wind: 1.0, rec: 0.5, cd: 6, mult: 1.5 },
+      ] },
+    ],
+  },
+  w_cristal: {
+    name: 'Kesshō, Golem de cristal', tier: 'boss', story: true, hpM: 9, atkM: 1.5, defM: 1.8, speed: 130, r: 62, aggro: 900,
+    xpM: 12, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'punch', shape: 'cone', range: 165, arc: 120, wind: 0.7, rec: 0.35, cd: 2.4, mult: 1.3, then: 'punch2' },
+      { id: 'punch2', shape: 'cone', range: 170, arc: 130, wind: 0.55, rec: 0.9, cd: 2.4, mult: 1.4, chainOnly: true },
+      { id: 'spikes', shape: 'zone', range: 800, radius: 110, count: 5, scatter: 240, wind: 1.05, rec: 0.6, cd: 5.5, mult: 1.5 },
+    ],
+    phases: [
+      { at: 0.5, name: "Le cristal se fend", speed: 1.2, enrage: true, abilities: [
+        { id: 'punch', shape: 'cone', range: 170, arc: 130, wind: 0.58, rec: 0.3, cd: 2.0, mult: 1.4, then: 'punch2' },
+        { id: 'punch2', shape: 'cone', range: 175, arc: 150, wind: 0.45, rec: 0.8, cd: 2.0, mult: 1.5, chainOnly: true },
+        { id: 'spikes', shape: 'zone', range: 850, radius: 115, count: 8, scatter: 300, wind: 0.95, rec: 0.6, cd: 5, mult: 1.6 },
+        { id: 'burst', shape: 'circle', radius: 260, range: 210, wind: 0.95, rec: 1.0, cd: 7, mult: 2.0, danger: true },
+        { id: 'shards', shape: 'proj', range: 760, minRange: 200, wind: 0.7, rec: 0.5, cd: 5, mult: 1.1, speed: 620, pr: 'shadow', count: 8, spread: 110 },
+      ] },
+    ],
+  },
+  w_alpha: {
+    name: 'Ōkami, l\'Alpha de la meute', tier: 'boss', story: true, hpM: 9, atkM: 1.5, defM: 1.3, speed: 255, r: 54, aggro: 900, dodger: 0.1,
+    xpM: 13, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'bite', shape: 'cone', range: 140, arc: 100, wind: 0.42, rec: 0.25, cd: 1.7, mult: 1.2, then: 'bite2' },
+      { id: 'bite2', shape: 'cone', range: 145, arc: 120, wind: 0.34, rec: 0.7, cd: 1.7, mult: 1.3, chainOnly: true },
+      { id: 'leap', shape: 'lunge', range: 620, minRange: 170, wind: 0.45, rec: 0.7, cd: 3.8, mult: 1.7, dist: 520, dur: 0.2, danger: true },
+      { id: 'howl', shape: 'summon', range: 900, wind: 1.0, rec: 0.6, cd: 16, minion: 'w_wolf', count: 2 },
+    ],
+    phases: [
+      { at: 0.5, name: "La meute répond", speed: 1.2, enrage: true, abilities: [
+        { id: 'bite', shape: 'cone', range: 145, arc: 110, wind: 0.34, rec: 0.2, cd: 1.4, mult: 1.3, then: 'bite2' },
+        { id: 'bite2', shape: 'cone', range: 150, arc: 130, wind: 0.28, rec: 0.25, cd: 1.4, mult: 1.3, then: 'spin', chainOnly: true },
+        { id: 'spin', shape: 'circle', radius: 190, range: 170, wind: 0.42, rec: 0.9, cd: 1.4, mult: 1.6, chainOnly: true },
+        { id: 'leap', shape: 'lunge', range: 660, minRange: 150, wind: 0.36, rec: 0.55, cd: 2.8, mult: 1.8, dist: 540, dur: 0.18, danger: true },
+        { id: 'howl', shape: 'summon', range: 900, wind: 0.9, rec: 0.6, cd: 14, minion: 'w_wolf', count: 3 },
+      ] },
+    ],
+  },
+  w_colosse: {
+    name: 'Iwao, Colosse de Kurokage', tier: 'boss', story: true, hpM: 14, atkM: 1.8, defM: 2.2, speed: 135, r: 88, aggro: 950,
+    xpM: 17, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'punch', shape: 'cone', range: 195, arc: 120, wind: 0.8, rec: 0.4, cd: 2.7, mult: 1.5, then: 'punch2' },
+      { id: 'punch2', shape: 'cone', range: 200, arc: 140, wind: 0.6, rec: 1.0, cd: 2.7, mult: 1.6, chainOnly: true },
+      { id: 'quake', shape: 'circle', radius: 260, range: 210, wind: 1.0, rec: 1.0, cd: 6.5, mult: 2.1, danger: true },
+      { id: 'rocks', shape: 'zone', range: 900, radius: 125, count: 6, scatter: 300, wind: 1.15, rec: 0.6, cd: 6, mult: 1.6 },
+    ],
+    phases: [
+      { at: 0.6, name: "Phase 2 : la roche se réveille", speed: 1.15, enrage: false, abilities: [
+        { id: 'punch', shape: 'cone', range: 200, arc: 130, wind: 0.66, rec: 0.35, cd: 2.3, mult: 1.6, then: 'punch2' },
+        { id: 'punch2', shape: 'cone', range: 205, arc: 150, wind: 0.5, rec: 0.9, cd: 2.3, mult: 1.7, chainOnly: true },
+        { id: 'quake', shape: 'circle', radius: 285, range: 220, wind: 0.85, rec: 0.9, cd: 5.5, mult: 2.2, danger: true },
+        { id: 'rocks', shape: 'zone', range: 950, radius: 125, count: 9, scatter: 350, wind: 1.05, rec: 0.6, cd: 5.5, mult: 1.7 },
+        { id: 'charge', shape: 'lunge', range: 640, minRange: 220, wind: 0.65, rec: 1.0, cd: 5, mult: 2.0, dist: 520, dur: 0.34, danger: true },
+      ] },
+      { at: 0.25, name: "Phase 3 : le cœur de pierre s'emballe", speed: 1.3, enrage: true, abilities: [
+        { id: 'punch', shape: 'cone', range: 205, arc: 150, wind: 0.54, rec: 0.3, cd: 2.0, mult: 1.7, then: 'punch2' },
+        { id: 'punch2', shape: 'cone', range: 210, arc: 170, wind: 0.42, rec: 0.3, cd: 2.0, mult: 1.7, then: 'quake', chainOnly: true },
+        { id: 'quake', shape: 'circle', radius: 300, range: 230, wind: 0.65, rec: 1.0, cd: 2.0, mult: 2.3, danger: true, chainOnly: true },
+        { id: 'rocks', shape: 'zone', range: 1000, radius: 125, count: 12, scatter: 400, wind: 0.95, rec: 0.6, cd: 5.5, mult: 1.8 },
+        { id: 'charge', shape: 'lunge', range: 680, minRange: 200, wind: 0.5, rec: 0.9, cd: 4, mult: 2.1, dist: 540, dur: 0.3, danger: true },
+      ] },
+    ],
+  },
+  w_yuki: {
+    name: 'Yuki-onna, Dame des Neiges', tier: 'boss', story: true, hpM: 15, atkM: 1.9, defM: 1.7, speed: 200, r: 50, aggro: 950, dodger: 0.12,
+    xpM: 20, goldM: 0, drop: 0, maxRar: 0,
+    abilities: [
+      { id: 'fan', shape: 'cone', range: 150, arc: 130, wind: 0.5, rec: 0.3, cd: 2.2, mult: 1.4, then: 'fan2' },
+      { id: 'fan2', shape: 'circle', radius: 180, range: 150, wind: 0.45, rec: 0.8, cd: 2.2, mult: 1.4, chainOnly: true },
+      { id: 'icicles', shape: 'zone', range: 900, radius: 105, count: 6, scatter: 280, wind: 1.0, rec: 0.6, cd: 5.5, mult: 1.6 },
+      { id: 'snow', shape: 'proj', range: 820, minRange: 200, wind: 0.7, rec: 0.5, cd: 4.5, mult: 1.1, speed: 580, pr: 'shadow', count: 8, spread: 110 },
+    ],
+    phases: [
+      { at: 0.6, name: "Phase 2 : le blizzard se lève", speed: 1.12, enrage: false, abilities: [
+        { id: 'fan', shape: 'cone', range: 155, arc: 140, wind: 0.42, rec: 0.25, cd: 2.0, mult: 1.5, then: 'fan2' },
+        { id: 'fan2', shape: 'circle', radius: 195, range: 160, wind: 0.4, rec: 0.7, cd: 2.0, mult: 1.5, chainOnly: true },
+        { id: 'icicles', shape: 'zone', range: 950, radius: 110, count: 9, scatter: 340, wind: 0.95, rec: 0.6, cd: 5, mult: 1.7 },
+        { id: 'snow', shape: 'proj', range: 840, minRange: 180, wind: 0.6, rec: 0.45, cd: 4, mult: 1.2, speed: 620, pr: 'shadow', count: 12, spread: 160 },
+        { id: 'glide', shape: 'lunge', range: 600, minRange: 180, wind: 0.4, rec: 0.8, cd: 4, mult: 1.8, dist: 500, dur: 0.2, danger: true, then: 'fan2' },
+      ] },
+      { at: 0.28, name: "Phase 3 : zéro absolu", speed: 1.25, enrage: true, abilities: [
+        { id: 'fan', shape: 'cone', range: 160, arc: 170, wind: 0.36, rec: 0.2, cd: 1.7, mult: 1.6, then: 'fan2' },
+        { id: 'fan2', shape: 'circle', radius: 205, range: 170, wind: 0.34, rec: 0.6, cd: 1.7, mult: 1.6, chainOnly: true },
+        { id: 'freeze', shape: 'circle', radius: 320, range: 260, wind: 0.9, rec: 1.1, cd: 8, mult: 2.3, danger: true },
+        { id: 'icicles', shape: 'zone', range: 1000, radius: 115, count: 12, scatter: 400, wind: 0.9, rec: 0.6, cd: 5.5, mult: 1.8 },
+        { id: 'glide', shape: 'lunge', range: 640, minRange: 160, wind: 0.33, rec: 0.7, cd: 3, mult: 1.9, dist: 520, dur: 0.18, danger: true, then: 'fan2' },
+        { id: 'court', shape: 'summon', range: 900, wind: 1.0, rec: 0.6, cd: 16, minion: 's_onryo', count: 2 },
+      ] },
+    ],
+  },
 };
 // ---------- Zones de la plaine PvE ----------
 // Plus on s'éloigne du sanctuaire central, plus les monstres sont forts : le niveau dépend de la POSITION
